@@ -1,5 +1,5 @@
 # Bucket List
-Mobile web game: one lifetime to tick off a bucket list. Chapter 1 = 200 UK mountains.
+Mobile web game: one lifetime to tick off a bucket list. Chapter 1 = 60 of the world's most famous mountains.
 Plain JS modules, **no dependencies, no build step**. Free to host (GitHub Pages).
 
 ## Read only what the task needs

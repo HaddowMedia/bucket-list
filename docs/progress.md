@@ -1,13 +1,14 @@
 # Progress
-- [x] 1 Foundation: documents, data formats, 12 starter peaks
-- [x] 2 Playable slice: engine, starter content, 12 images, screens. Live: http://haddowmedia.co.uk/bucket-list/ (custom domain; offline install in step 5 needs HTTPS there)
-- [ ] 3 Scale up: 200 peaks, full content, 200 images
-- [ ] 4 Balance by simulation
-- [ ] 5 Polish: offline, install, credits, GitHub Pages
+v1 (UK, yearly turns) was play-tested by the owner and rejected as slow. Now building **v2**.
 
-## Owner input
-Waiting for: first impressions from playing on a phone.
-Optional: allow `www.hills-database.co.uk`; name; must-have peaks or stories.
+- [x] Realigned design, 60-peak list
+- [ ] Engine v2: goals, fast-forward, lifestyle, unpaid leave; balance by simulation
+- [ ] World event cards
+- [ ] 60 pictures (unique, accurate, landmark shapes recognisable)
+- [ ] UI v2: hub with three goals, years passing, climb with progress
+- [ ] Offline and install (built for v1, carry over)
+
+Live: http://haddowmedia.co.uk/bucket-list/ (custom domain; offline install needs HTTPS there)
 
 ## Checks
-`npm test`, `npm run validate`, `node tests/e2e.cjs <screenshot dir>` (browser playthrough).
+`npm test`, `npm run validate`, `npm run simulate`, `node tests/e2e.cjs <screenshot dir>`

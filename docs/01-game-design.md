@@ -1,39 +1,34 @@
-# Game design
-**Pitch:** You are born somewhere in the UK, to someone, with something. You have one life to tick the list. Money buys mountains; earning it costs years.
+# Game design (v2: worldwide and faster)
+**Pitch:** You are born somewhere in the UK, to someone, with something. You have one life to climb the world's most famous mountains. Every mountain has a price in pounds and a price in years.
 
 **Core tension:** when you have time you have no money; when you have money you have no knees.
 
+**Core loop (about 25 seconds):** pick a goal -> see what it costs in money *and years of your life* -> live those years in one tap -> climb -> tick -> pick the next.
+
+## What changed from v1, and why
+Owner's play test: not fun, too slow, UK-only hills too unfamiliar. So: 60 famous peaks instead of 200 obscure ones; prices from £40 to £48,000; no year-by-year admin. **Any screen that makes the player press a button without a real choice is a bug.**
+
 ## Flow
-Title -> Birth -> Year (repeat 18 to death) -> Obituary -> Heir or New life
+Title -> Birth (one screen) -> Hub -> Life passes / Climb -> ... -> Obituary -> Heir or New life. **First summit within 60 seconds of pressing start.**
 
-### Birth
-Random place + parents' occupation, weighted to be plausible for that place. Sets inheritance, starting education, home location. Wealth is an advantage, never a guarantee: poorer births often start nearer mountains and with better fitness.
+### Hub
+Age, cash, fitness, ticks, and three goals chosen for the player: **Within reach**, **A stretch**, **The dream**, each with picture, price, years needed and odds word. Any peak can be chosen from the list. Secondary: Life (job, study, home, kit), and lifestyle.
 
-### Year (about 30 seconds)
-1. Year opens: pay received, living costs taken, possibly one life event (a card with 2-3 choices).
-2. The player has **free weeks**, set by their job. Spend on:
-   - **Climb** a peak (weeks + money)
-   - **Train** (1 week, raises fitness)
-   - **Overtime** (1 week, extra cash)
-3. Any time in the year, free of weeks: change job (if qualified), start study, move home, buy kit.
-4. **End year.** Age +1.
-
-Study replaces work for its duration: low income, many free weeks.
+### Living the years
+Choosing a goal you can't yet afford shows "Save for it: 4 years". One tap and the years run past as a quick counter (age, cash and fitness ticking, about 1.5 seconds), stopping for a life event, a promotion worth knowing about, or arrival. Watching age go up is the point.
+**Lifestyle** sets how years are spent and stays until changed: **Graft** (more money, less fitness), **Steady**, **Train** (more fitness, less money).
 
 ### Climb
-1. Peak sheet: picture, grade, facts, total cost, honest odds in words ("Likely", "Risky", "Daft").
-2. Choose season (spring/summer/autumn/winter), route (**standard** or **safe**: the safe route costs an extra week but improves odds), and guide (yes/no; required on grade 5 unless very experienced).
-3. Event cards: 0-1 (grades 1-2), 2 (grade 3), 3 (grade 4), 4 (grade 5). Each choice changes the odds, may cost money, or offers to turn back safely.
-4. Outcome: summit, turned back, injured, or dead. Death needs a grade 3+ peak AND poor odds AND pressing on after a warning. Never from a well-prepared climb.
-A ticked peak can't be re-ticked. Failed climbs still give some experience.
+Season (only where it matters), kit advice and optional guide on one screen with defaults already sensible, then go. The climber moves up the mountain picture through 1-4 stages. Each stage is a card with a real decision, and the odds visibly move. Turning back is always possible on grade 3+. Outcome: summit, turned back, injured or, rarely, dead. Death needs grade 3+, poor odds AND pressing on after a warning.
+
+### Time off
+Trips take weeks. Beyond your job's leave, weeks are unpaid and added to the price. Everest from an ordinary job costs £48,000 plus the wages you didn't earn.
 
 ### Death and after
-Old age, or the mountain. Obituary in newspaper style: ticks, last job, notable failures. Then:
-- **Heir:** a named child, niece or godchild inherits part of the money (after tax), kit one level lower, and the family log of ticked peaks (these stay ticked).
-- **New life:** random birth, empty list. Best scores kept.
+Old age or the mountain. Newspaper obituary, then **Heir** (60% of money, kit one level lower, family ticks kept) or **New life**.
 
-## Screens (portrait, thumb-reachable, 360px wide upwards)
-Title, Birth, Year (hub), Peaks (list with region/grade/ticked filters), Peak sheet, Climb cards, Life admin (job/study/home/kit), Obituary, Credits.
+## Screens (portrait, 360px up)
+Title, Birth, Hub, Years passing, Peaks list (by area, grade, affordable), Peak sheet, Climb, Outcome, Life, Obituary, Credits.
 
-## Not in v1
-Relationships, detailed health, accounts, ads, payments, other chapters. List items are generic (`chapter` field) so chapters can be added.
+## Not now
+Relationships, detailed health, accounts, ads, payments, other chapters. A UK-only chapter of 200 checked peaks is stored on git branch `wip-200-peaks`.

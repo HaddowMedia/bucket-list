@@ -1,0 +1,11 @@
+[
+  {"id":"uk","name":"United Kingdom"},
+  {"id":"europe","name":"Europe"},
+  {"id":"africa","name":"Africa"},
+  {"id":"asia","name":"Asia"},
+  {"id":"himalaya","name":"Himalaya & Karakoram"},
+  {"id":"north-america","name":"North America"},
+  {"id":"south-america","name":"South America"},
+  {"id":"oceania","name":"Oceania"},
+  {"id":"antarctica","name":"Antarctica"}
+]

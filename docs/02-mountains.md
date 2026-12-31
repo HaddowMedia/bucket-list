@@ -1,16 +1,17 @@
-# Mountains
-Data: `data/mountains.json`. Target 200. Game grades only: **not real climbing advice** (stated in-game).
+# Mountains: 60 of the world's most famous
+Data: `data/mountains.json`; areas: `data/areas.json`. Game grades only: **not real climbing advice**, prices are game estimates.
 
-| Grade | Meaning | Test | Target count |
-|---|---|---|---|
-| 1 Stroll | Clear path, short day | No navigation needed in summer | 40 |
-| 2 Hill day | Longer or steeper | Ordinary fit walker | 60 |
-| 3 Big day | Long, remote or needs navigation | 8+ hours, or pathless/remote | 50 |
-| 4 Scramble | Hands-on and exposed | Normal route needs or usually takes scrambling | 35 |
-| 5 Climb | Rope or guide for most people | Moderate rock climb or serious ridge | 15 |
+| Grade | Meaning | Examples |
+|---|---|---|
+| 1 Walk | Steps or a clear path | Arthur's Seat, Vesuvius, Adam's Peak |
+| 2 Hike | A proper day out | Snowdon, Scafell Pike, Ben Nevis, Fuji |
+| 3 Trek | Long, high or a scramble | Kilimanjaro, Half Dome, Olympus |
+| 4 Alpine | Glacier or rope, guided | Mont Blanc, Cotopaxi, Rainier |
+| 5 Climb | Serious technical or very high | Matterhorn, Eiger, Aconcagua |
+| 6 Expedition | Weeks, and real danger | Everest, K2, Denali |
 
-Grade by the easiest route normally used, except where the peak is famous for its harder line (note that in the blurb).
-
-**Selection:** genuine UK peaks, normally 600m+ (lower only if locally iconic). Approx: Scotland 110, England 40, Wales 35, Northern Ireland 15. Include the national highest points and the famous names. No Republic of Ireland peaks. No duplicate tops of one hill unless separately famous.
-
-**Accuracy:** `npm run validate` compares each summit with terrain data. Flagged peaks are checked by hand, never bulk-adjusted to pass.
+**Rules**
+- Famous first, varied second: volcanoes, granite domes, ice, jungle, desert, islands. Scafell Pike, Snowdon and Ben Nevis are fixed (owner).
+- `price` = realistic all-in trip from the UK (flights, permit, guide). `weeks` = time away.
+- `setting`: temperate, rock, alpine, volcano, desert, jungle, ice, himalaya. Drives event cards and artwork.
+- Excluded on purpose: peaks closed to climbing or sacred and off limits (Uluru, Kailash, Machapuchare). Where a peak has a custom, the blurb says so (Aoraki, Kangchenjunga).

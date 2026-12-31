@@ -12,5 +12,12 @@
 - **Poster art style approved** (owner), on condition that every image is unique and accurate.
 - **Easier start** (default): grade 1 odds raised so a healthy 18-year-old in trainers has fair odds on a stroll.
 
+## 2026-12-31, after first play test: realign
+- **Owner:** "not fun", too slow, UK mountains too unfamiliar. Go worldwide; famous peaks, full of variety, higher prices. Scafell Pike, Snowdon and Ben Nevis must stay.
+- **60 famous peaks** (default): enough variety, every one recognisable, each worth a proper picture. Replaces the 200 UK peaks, which are kept on branch `wip-200-peaks`.
+- **Goal-driven pace** (default): choose a mountain, live the years it costs in one tap. Replaces yearly turns, weekly training and overtime. Target life 10-15 minutes, was 20-40.
+- **Birth stays in the UK** (owner's original idea).
+- **Real prices** make money the main tension: £40 to £48,000.
+
 ## Open for the owner (default in use)
-Era: modern. Mountain death: yes, rare. Next chapter: undecided. Monetisation: none. Name: *Bucket List*.
+Number of peaks: 60. Era: modern. Mountain death: yes, rare. Next chapter: undecided. Monetisation: none. Name: *Bucket List*.
