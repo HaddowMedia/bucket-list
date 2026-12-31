@@ -22,5 +22,10 @@
 - **Big climbs cost years of leave** (default): a trace showed one climb every single year, 47 a life. Now 1-4 years pass after each.
 - **Pictures:** 18 of 60 are drawn by hand where terrain data is too coarse; not checked against photographs.
 
+## 2026-12-31, after second play test: simplify
+- **Owner:** dislikes risk/chance in the barriers, wants it simpler; add-ons unnecessary, at most one gear option when needed; "way too many factors".
+- **v3 = money and years only** (default): removed odds, failure, mountain death, fitness, experience, season, guide, kit ladder, lifestyle, study and housing screens. Two clear gates remain: work up through the grades, and age limits.
+- **Barriers are a clear trade** (default): pay money or lose a year, cost shown on the button, both succeed.
+
 ## Open for the owner (default in use)
-Number of peaks: 60. Era: modern. Mountain death: yes, rare. Next chapter: undecided. Monetisation: none. Name: *Bucket List*.
+Number of peaks: 60. Era: modern. Next chapter: undecided. Monetisation: none. Name: *Bucket List*.

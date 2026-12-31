@@ -9,7 +9,7 @@ Plain JS modules, **no dependencies, no build step**. Free to host (GitHub Pages
 | Why something is the way it is | docs/decisions.md |
 | Game rules, screens | docs/01-game-design.md |
 | Peaks, grades | docs/02-mountains.md (rules; full list is data/mountains.json) |
-| Numbers, tuning | docs/03-economy-balance.md |
+| Numbers, targets | docs/03-economy-balance.md |
 | Peak images, UI look | docs/04-art-style.md |
 | Any player-facing text | docs/05-writing-tone.md |
 | Data formats, engine API, file layout | docs/06-tech.md |

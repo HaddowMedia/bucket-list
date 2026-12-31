@@ -6,25 +6,28 @@ No dependencies at runtime or build time. Node 22 for tools and tests. PNG decod
 
 **mountains.json** array: `{id, chapter:"world-mountains", name, country, area, height, lat, lon, grade:1-6, price, weeks, setting:"temperate|rock|alpine|volcano|desert|jungle|ice|himalaya", blurb}`. Image is always `assets/peaks/<id>.svg`.
 
-**locations.json** array: `{id, name, region, rent, payFactor, hills:0-3, weight, blurb}`; `weight` = birth likelihood; `hills` = free fitness from living near hills; `region` is a UK label used only by life events.
+**locations.json** array: `{id, name, region, rent, payFactor, weight, blurb}`; `weight` = birth likelihood; `region` is a UK label used only by life events.
 
-**births.json** array of parent backgrounds: `{id, parents, tier:1-5, cash:[min,max], places:[locationId]|"any", weight, item, education:0-2, fitness}`. Text template: "You were born in {place}. Your parents {parents}. They have left you {cash} and {item}."
+**births.json** parent backgrounds: `{id, parents, tier:1-5, cash:[min,max], places:[locationId]|"any", weight, item}`. Text: "You were born in {place}. Your parents {parents}. They have left you {cash} and {item}."
 
-**careers.json**: `{careers:[{id, name, needs:<qualification id>|null, pay:[start,...,top], freeWeeks, fitnessPerYear, minFitness?, blurb}], courses:[{id, name, years, cost, needsEducation, grants, freeWeeks, income, blurb}]}`. Pay steps up every 4 years.
+**careers.json**: `{careers:[{id, name, pay, training:null|{years, cost, note}, blurb}]}`. One pay figure per job. No fitness, leave or course fields.
 
-**events.json** array: `{id, kind:"life"|"climb", text, when:{minAge?,maxAge?,minGrade?,maxGrade?,season?:[..],setting?:[..],area?:[..],region?:[..] (home, life cards),career?:[..],minCash?}, weight, once?, choices:[{label, result, effects:{cash?,fitness?,experience?,weeks?,odds?,kit?}, turnBack?:true, pressOn?:true}]}`. Every climb card of grade 3+ needs a turnBack choice. `pressOn` marks ignoring a warning.
+**events.json**: `{barriers:[...], life:[...]}`
+- barrier: `{id, when:{setting?:[..], area?:[..], peak?:[ids], minGrade?, maxGrade?}, text, pay:{label, result}, wait:{label, result}}`. The engine works out the amount; **text never states amounts, odds or chance.**
+- life: `{id, when:{minAge?, maxAge?, career?:[..], minCash?}, text, choices:[{label, result, cash}, {label, result, cash}]}`; `cash` may be 0, positive or negative.
 
 ## Engine API (`src/engine/index.js`)
-Pure: `(state, ...) -> new state`; input never mutated. State is plain JSON. `createEngine(data)`, `data = {areas,mountains,locations,births,careers,events}`.
-- `newLife({seed, family?})`, `newHeir(dead, {seed})`; both return a state ready to play (`phase:'hub'`, first year already paid)
-- `suggestGoals(s)` -> `{reach, stretch, dream}` peak ids (null when none left)
-- `peakQuote(s, peakId, {season, guide})` -> `{cost, price, unpaid, guideFee, weeks, odds, word, blockers, affordable, yearsToAfford, suggestedKit, kitCost}`; `yearsToAfford` assumes the current job and lifestyle, null if never
-- `setGoal(s, peakId)`; `liveYears(s, {years?})` runs until goal affordable / event / death / limit, and sets `s.passed = {from, to, saved, fitnessChange, reason:'ready'|'event'|'dead'|'limit', years:[{age,cash,fitness}], notes:[text]}`
-- `chooseEvent(s, i)`; `setLifestyle(s, 'graft'|'steady'|'train')`
-- `startClimb(s, peakId, options)`, `chooseClimbCard(s, i)`. `s.climb = {peakId, stage, stages, odds, word, lastChange, card}`; ends in `s.lastClimb = {peakId, outcome, text, cost}`
-- `buyKit`, `changeCareer`, `startCourse`, `move`, `availableCareers`, `availableCourses`, `obituary`
-- `s.phase`: `hub | event | climb | dead`. Illegal actions throw `GameError` with a player-readable message.
-- RNG: mulberry32 in `s.rng`. Same seed + same actions = same life.
+Pure: `(state, ...) -> new state`. Plain JSON state. `createEngine(data)`, `data = {areas,mountains,locations,births,careers,events}`.
+- `newLife({seed, family?})`, `newHeir(dead, {seed})` -> `phase:'hub'`
+- `suggestGoals(s)` -> `{reach, stretch, dream}` ids or null; prefers startable, varied by area
+- `quote(s, peakId)` -> `{status:'ok'|'locked'|'too-old'|'ticked'|'never', reason, price, gear, cost, years}` (`cost` = price + gear; `reason` = one plain sentence when not ok; `years` accounts for savings now and the age limit on arrival)
+- `go(s, peakId)` -> runs the years; stops at `phase:'event'`, `'barrier'`, `'summit'` or `'dead'`; sets `s.passed = {from, to, saved, years:[{age,cash}]}` for the stretch just lived
+- `answerEvent(s, i)` -> applies cash and carries straight on (same stop rules, new `passed`)
+- `answerBarrier(s, 'pay'|'wait')` -> `phase:'summit'` (or `'dead'` if the extra year is the last). `s.barrier = {text, pay:{label, cash, affordable}, wait:{label, years:1}}`
+- `s.summit = {peakId, age, cost, years, result, firstInArea}`; `continue(s)` -> `phase:'hub'`
+- `jobs(s)` -> `[{id, name, saves, current, status:'now'|'train', years, cost, affordable, blurb}]` sorted by `saves`; `takeJob(s, id)` (training runs its years at once, like `go`)
+- `restYear(s)` lives one year (only offered when nothing can be started); `obituary(s)`
+- Illegal actions throw `GameError` with a player-readable message. RNG: mulberry32 in `s.rng`, used for birth, which event appears, and age at death only.
 
 ## Saves
-localStorage key `bucketlist.save.v2` (current life) and `bucketlist.best.v2`. Save after every action. A corrupt or old save must never stop the game loading.
+localStorage key `bucketlist.save.v3` (current life) and `bucketlist.best.v3`. Save after every action. A corrupt or old save must never stop the game loading.

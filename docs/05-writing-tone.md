@@ -6,7 +6,7 @@
 2. Money, class, ageing and death are real. State them plainly; let the joke come from the detail after.
 3. Joke about systems (landlords, HR, trains, weather, forms, estate agents). Never about being poor, an accent, a disability, religion or ethnicity.
 4. No real living people, no real companies or brands.
-5. Mountain danger is honest. Turning back is always presented as sensible, sometimes as humiliating.
+5. Mountains are respected, but nothing in the game is left to luck, so text never hints at odds or failure.
 6. Abroad, the joke is on the traveller (British, underprepared, overcharged), on airlines, airports, insurance and queues. Never on local people, faiths, languages or poverty. Guides, porters and Sherpas are the competent ones.
 7. No exclamation marks. No wacky randomness: every card must be something that could happen.
 
