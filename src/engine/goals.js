@@ -1,40 +1,33 @@
 // The three mountains put in front of the player.
 import { CONFIG } from './config.js';
-import { computeOdds, quote } from './climb.js';
-import { forecast, yearsUntil } from './forecast.js';
+import { climbsNeeded, quote } from './rules.js';
 
-// A stable number in [0, 1) per life and peak, so suggestions vary between lives but do not flicker.
+// A stable number in [0, 1) per life and mountain, so suggestions vary between lives but do not flicker.
 function flavour(seed, id) {
   let h = seed | 0;
   for (let i = 0; i < id.length; i++) h = Math.imul(h ^ id.charCodeAt(i), 0x5bd1e995);
-  return ((h ^ (h >>> 15)) >>> 0) / 4294967296;
+  h = Math.imul(h ^ (h >>> 15), 0x27d4eb2d);
+  return ((h ^ (h >>> 13)) >>> 0) / 4294967296;
 }
 
 export function suggest(data, s) {
-  const g = CONFIG.goals;
-  const years = forecast(data, s);
   const done = data.mountains.filter((m) => s.ticked.includes(m.id));
-  const seen = (key, value) => done.filter((m) => m[key] === value).length / Math.max(1, done.length);
+  const share = (key, value) => done.filter((m) => m[key] === value).length / Math.max(1, done.length);
+  // The hardest grade already open: climbing there is what opens the next one.
+  const top = [6, 5, 4, 3, 2].find((g) => !climbsNeeded(data, s, g));
+  const stepping = (m) => (m.grade === top && top < 6 && climbsNeeded(data, s, top + 1) ? 1 : 0);
 
-  const all = data.mountains.filter((m) => !s.ticked.includes(m.id)).map((peak) => {
-    const q = quote(data, s, peak.id, {}, years);
-    const kitted = { ...s, kit: Math.max(s.kit, q.suggestedKit) };
-    let wait = q.yearsToAfford;
-    if (q.kitCost) wait = q.affordable && s.cash >= q.cost + q.kitCost ? 0 : yearsUntil(years, peak, q.kitCost + q.guideFee, s.trips);
-    return {
+  const all = data.mountains
+    .filter((m) => !s.ticked.includes(m.id))
+    .map((peak) => ({
       peak,
-      wait: wait ?? Infinity,
-      odds: computeOdds(kitted, peak.grade, { seasonal: q.seasonMatters }),
-      now: q.affordable,
-      oddsNow: q.odds,
-      variety: 5 * seen('area', peak.area) + 4 * seen('setting', peak.setting),
+      q: quote(data, s, peak.id),
       luck: flavour(s.seed, peak.id),
-    };
-  });
+      variety: 4 * share('area', peak.area) + 3 * share('setting', peak.setting),
+    }));
 
   const used = [];
-  const usedAreas = () => used.map((c) => c.peak.area);
-  const choose = (filters, score) => {
+  const pick = (filters, score) => {
     for (const filter of filters) {
       const pool = all.filter((c) => !used.includes(c) && filter(c));
       if (!pool.length) continue;
@@ -45,40 +38,31 @@ export function suggest(data, s) {
     return null;
   };
 
-  // The dream is a famous giant, and stays the same until it is climbed.
-  const dream = choose(
-    [
-      // Older players get a dream they could still live to see.
-      ...(s.age >= g.realisticFrom ? [5, 4, 3].map((min) => (c) => c.peak.grade >= min && c.wait <= g.dreamYears && c.odds >= g.dreamOdds) : []),
-      (c) => c.peak.grade >= 5,
-      () => true,
-    ],
-    (c) => (c.peak.grade >= 5 ? c.luck + (['everest', 'matterhorn', 'k2', 'eiger'].includes(c.peak.id) ? 0.6 : 0) : c.peak.grade),
+  // The dream: a famous giant there is still time for. It stays put until climbed or out of reach.
+  const stillTime = (c) => c.q.status === 'ok' || (c.q.status === 'locked' && s.age + 4 * (c.peak.grade - top) + c.q.years < CONFIG.climb.closes[c.peak.grade]);
+  const famous = (c) => CONFIG.dreams[c.peak.id];
+  const dream = pick(
+    [(c) => famous(c) && stillTime(c), (c) => c.peak.grade >= 5 && stillTime(c), (c) => stillTime(c) && c.q.status === 'locked', stillTime],
+    (c) => (famous(c) ? c.luck ** (1 / famous(c)) : c.peak.grade + c.luck),
   );
 
-  const first = !done.length && !Object.keys(s.failures).length;
-  const appeal = (c) => 3 * c.peak.grade + Math.log(c.peak.price) - c.variety + 3 * c.luck - (usedAreas().includes(c.peak.area) ? 2 : 0);
-  const reach = choose(
+  const startable = (c) => c.q.status === 'ok';
+  const near = (c) => used.some((u) => u.peak.area === c.peak.area);
+  const first = !done.length;
+  const reach = pick(
     [
-      // A first mountain that can be climbed today, preferably one everybody has heard of.
-      ...(first ? [(c) => c.now && c.peak.area === 'uk' && c.oddsNow >= g.reachOdds] : []),
-      (c) => c.wait <= g.reachYears && c.odds >= g.reachOdds,
-      (c) => c.wait <= g.reachYears && c.odds >= g.stretchOdds,
-      (c) => c.now,
-      () => true,
+      // The first mountain is one everybody has heard of, and close.
+      ...(first ? [(c) => startable(c) && c.peak.area === 'uk' && c.q.years === 1] : []),
+      (c) => startable(c) && c.q.years <= 2,
+      startable,
     ],
-    first ? (c) => c.peak.grade + 3 * c.luck : (c) => (c.odds >= g.reachOdds ? appeal(c) - 2 * c.wait + c.odds / 20 : c.odds - 100 - 2 * Math.min(c.wait, 40)),
+    (c) => 1.5 * c.peak.grade + 3 * stepping(c) - 2 * c.q.years - c.variety - (near(c) ? 2 : 0) + 5 * c.luck,
   );
-  const stretch = choose(
-    [
-      (c) => c.wait >= 2 && c.wait <= g.stretchYears && c.odds >= g.stretchOdds,
-      (c) => c.wait >= 1 && c.wait <= g.stretchYears * 2 && c.odds >= g.stretchOdds,
-      (c) => c.wait <= g.stretchYears * 2 && c.odds >= g.stretchOdds,
-      () => true,
-    ],
-    // With nothing sensible left, offer the least hopeless.
-    (c) => (c.odds >= g.stretchOdds ? appeal(c) + c.odds / 30 : c.odds),
+  const stretch = pick(
+    [(c) => startable(c) && c.q.years >= 2 && c.q.years <= 8, startable],
+    (c) => 2 * c.peak.grade + Math.log(c.peak.price) + 2 * stepping(c) - 0.7 * c.q.years - c.variety - (near(c) ? 2 : 0) + 4 * c.luck,
   );
 
-  return { reach, stretch, dream };
+  // Late in life there may be only one left. It is not a dream any more, just next.
+  return reach ? { reach, stretch, dream } : { reach: dream, stretch: null, dream: null };
 }

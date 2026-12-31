@@ -1,8 +1,8 @@
-// Saving and loading. Nothing here may stop the game loading. Version 1 saves are left alone.
+// Saving and loading. Nothing here may stop the game loading. Older saves are left alone.
 import { CONFIG } from '../engine/index.js';
 
-const SAVE = 'bucketlist.save.v2';
-const BEST = 'bucketlist.best.v2';
+const SAVE = 'bucketlist.save.v3';
+const BEST = 'bucketlist.best.v3';
 
 function read(key) {
   try {
@@ -26,18 +26,19 @@ const num = Number.isFinite;
 function validState(s, data) {
   const has = (list, id) => list.some((x) => x.id === id);
   const peak = (id) => has(data.mountains, id);
-  const card = (c) => c && typeof c.text === 'string' && Array.isArray(c.choices) && c.choices.every((x) => typeof x?.label === 'string');
+  const button = (c) => typeof c?.label === 'string';
+  const trip = (t) => (t?.kind === 'train' ? has(data.careers.careers, t.jobId) : peak(t?.peakId));
   return s && s.version === CONFIG.stateVersion
-    && ['hub', 'event', 'climb', 'dead'].includes(s.phase)
-    && ['rng', 'age', 'cash', 'fitness', 'kit'].every((k) => num(s[k]))
+    && ['hub', 'event', 'barrier', 'summit', 'dead'].includes(s.phase)
+    && ['rng', 'age', 'cash', 'deathAge'].every((k) => num(s[k]))
     && typeof s.name === 'string' && typeof s.birth?.text === 'string'
     && has(data.locations, s.location) && has(data.careers.careers, s.career)
-    && CONFIG.kit.names[s.kit] !== undefined
     && ['ticked', 'inherited'].every((k) => Array.isArray(s[k]) && s[k].every(peak))
-    && (s.phase !== 'event' || card(s.pendingEvent))
-    && (s.phase !== 'climb' || (card(s.climb?.card) && peak(s.climb.peakId) && num(s.climb.odds)))
-    && (!s.lastClimb || (peak(s.lastClimb.peakId) && typeof s.lastClimb.text === 'string'))
-    && (s.phase !== 'dead' || (num(s.death?.age) && (s.death.cause !== 'mountain' || peak(s.death.peakId))));
+    && Array.isArray(s.trained) && Array.isArray(s.seen) && Array.isArray(s.ancestors)
+    && (s.phase !== 'event' || (typeof s.pendingEvent?.text === 'string' && s.pendingEvent.choices?.every(button)))
+    && (s.phase !== 'barrier' || (typeof s.barrier?.text === 'string' && button(s.barrier.pay) && button(s.barrier.wait) && trip(s.trip)))
+    && (s.phase !== 'summit' || peak(s.summit?.peakId))
+    && (s.phase !== 'dead' || num(s.death?.age));
 }
 
 // Returns { game: {state, ui} | null, corrupt: boolean }.

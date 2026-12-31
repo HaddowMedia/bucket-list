@@ -1,5 +1,6 @@
 // Escape-by-default HTML templates and small shared pieces.
-import { CONFIG } from '../engine/index.js';
+
+import { KINDS } from '../engine/rules.js';
 
 class Safe {
   constructor(value) { this.value = value; }
@@ -24,9 +25,10 @@ export function html(strings, ...values) {
 export const money = (n) => `${n < 0 ? '−' : ''}£${Math.abs(Math.round(n)).toLocaleString('en-GB')}`;
 export const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
-export const SEASONS = { spring: 'Spring', summer: 'Summer', autumn: 'Autumn', winter: 'Winter' };
-export const kitName = (level) => CONFIG.kit.names[level];
-export const years = (n) => (n === null ? 'Out of reach' : n === 0 ? 'Now' : plural(n, 'year'));
+export const years = (n) => plural(n, 'year');
+
+// Grades are never shown as numbers: each kind of mountain has a name.
+export const kind = (peak) => KINDS[peak.grade];
 
 const asset = (path) => new URL(`../../${path}`, import.meta.url).href;
 
@@ -34,11 +36,6 @@ const asset = (path) => new URL(`../../${path}`, import.meta.url).href;
 export const picture = (id, alt = '', { eager = false, cls = '' } = {}) => html`<span class="pic ${cls}"><img
   src="${asset(`assets/peaks/${encodeURIComponent(id)}.svg`)}" alt="${alt}" width="400" height="300"
   loading="${eager ? 'eager' : 'lazy'}" decoding="async"></span>`;
-
-export const oddsBadge = (word) => html`<span class="odds odds-${word.toLowerCase()}">${word}</span>`;
-
-export const gradePips = (grade) => html`<span class="pips" role="img" aria-label="Grade ${grade} of 6">${
-  [1, 2, 3, 4, 5, 6].map((i) => html`<i class="${i <= grade ? 'on' : ''}"></i>`)}</span>`;
 
 // The hand-drawn rubber stamp.
 export const stamp = (label, cls = '') => html`<span class="stamp ${cls}">

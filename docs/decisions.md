@@ -27,5 +27,8 @@
 - **v3 = money and years only** (default): removed odds, failure, mountain death, fitness, experience, season, guide, kit ladder, lifestyle, study and housing screens. Two clear gates remain: work up through the grades, and age limits.
 - **Barriers are a clear trade** (default): pay money or lose a year, cost shown on the button, both succeed.
 
+- **Life events are news with one button** (default): cash-only choices always had an obvious answer.
+- **Grade 6 closes at 54** (default, from balancing), so Everest needs early commitment.
+
 ## Open for the owner (default in use)
 Number of peaks: 60. Era: modern. Next chapter: undecided. Monetisation: none. Name: *Bucket List*.

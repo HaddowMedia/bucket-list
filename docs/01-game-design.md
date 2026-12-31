@@ -7,8 +7,8 @@
 1. **Money.** Your job saves a fixed amount a year. A mountain has a price.
 2. **Years.** Going for a mountain takes the longer of (a) saving up, (b) its preparation time. One number is shown.
 3. **Gear.** One purchase, once, for life. Needed from grade 4. Offered only on a mountain that needs it.
-4. **Work up to it.** From grade 3, a mountain unlocks after 2 climbs of the grade below (or harder). Said in plain words: "Climb 2 more hikes first".
-5. **Too old.** Harder grades close with age. Said plainly: "Too late for this one. It closed at 60."
+4. **Work up to it.** From grade 3, a mountain unlocks after 2 climbs of the grade below (or harder). Said in plain words: "Do 2 more hikes first".
+5. **Too old.** Harder grades close with age. Said plainly: "Too late for this one. It closed at 54."
 
 **No odds, dice, failure, injury, fitness, experience, season, guide, kit levels, lifestyle or mountain deaths.** If you go, you get there. The question is what it costs you. The only surprise in life is which event turns up, and when you die (old age).
 
@@ -25,7 +25,7 @@ Picture, one line of text, price, years, one button. If gear is missing, the but
 Grade 3 and up: exactly one per climb. A short story moment with two buttons, **each showing its exact cost**: pay money, or lose a year. Both reach the summit. No hidden effects. Grades 1-2: no barrier, straight to the summit.
 
 ### Life events
-About one every five years while the years run. Two buttons, each showing its exact effect in money (or nothing). Then the years carry on by themselves.
+About one every five years while the years run. One button showing the exact money gained or lost: news, not a decision (with only money at stake, two buttons always had a right answer). Then the years carry on by themselves.
 
 ### Work
 One list of jobs: name, what it saves a year, and what it takes to get it ("Now" or "3 years' training, £9,000"). One tap. No separate study, housing or kit screens.

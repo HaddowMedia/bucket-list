@@ -8,11 +8,21 @@ Numbers live in `src/engine/config.js`; keep in step.
 - Poorest births reach at least 65% of the richest's ticks
 - At least two of the three cards on the hub can always be started, until old age
 
-## Starting numbers (tune these)
-- Preparation years by grade: 1, 1, 2, 2, 3, 4
-- Closes at age: grade 3: 75, grade 4: 70, grade 5: 65, grade 6: 60; grades 1-2 never
-- Gear £1,500, from grade 4
-- Barrier: pay about 15% of the price (rounded, at least £50), or lose 1 year
-- Yearly saving = pay - tax - rent - living, always at least £1,500; pension saves a little
-- Heir: 60% of money
-- Death: none under 50, median about 82, certain at 100
+## Numbers
+| Grade | 1 | 2 | 3 | 4 | 5 | 6 |
+|---|---|---|---|---|---|---|
+| Preparation years | 1 | 2 | 2 | 3 | 4 | 5 |
+| Closes at age | - | - | 75 | 70 | 65 | 54 |
+
+- Gear £1,500, once, from grade 4.
+- From grade 3: 2 climbs of the grade below or harder (family ticks count).
+- Barrier: 15% of the price to the nearest £50 (at least £50), or 1 year.
+- Saving = pay x place factor - 25% tax above £12,000 - rent - living, at least £1,500.
+- Living = £10,000, plus 60% of take-home above £22,000.
+- Retire at 67: saves £1,000 a year.
+- Events: 25% a year, at least 3 years apart.
+- Death age set at birth: none under 50, then `0.001 x 1.105^(age-40)` a year, certain at 100.
+- Heir: 60% of money, gear, family ticks.
+
+## Simulation (`node tools/simulate.mjs`)
+Natural play: 25 ticks, grade 6 in 38% of lives, about 103 taps and 11.7 minutes (estimated), family finishes in 4 generations. Everest aimers: 99% reach it, with 22 ticks. All targets pass.

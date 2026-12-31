@@ -2,10 +2,10 @@
 v1 rejected as slow. v2 (world, odds) live but judged too complicated. Building **v3: money and years only**.
 
 - [x] v3 design
-- [ ] Engine v3 and balance
-- [ ] Barrier and life cards rewritten
-- [ ] UI v3
-- [ ] Release
+- [x] Engine v3 and balance
+- [x] Barrier and life cards rewritten
+- [x] UI v3
+- [x] Release
 
 Live: http://haddowmedia.co.uk/bucket-list/ (offline install needs HTTPS)
 

@@ -14,7 +14,7 @@ No dependencies at runtime or build time. Node 22 for tools and tests. PNG decod
 
 **events.json**: `{barriers:[...], life:[...]}`
 - barrier: `{id, when:{setting?:[..], area?:[..], peak?:[ids], minGrade?, maxGrade?}, text, pay:{label, result}, wait:{label, result}}`. The engine works out the amount; **text never states amounts, odds or chance.**
-- life: `{id, when:{minAge?, maxAge?, career?:[..], minCash?}, text, choices:[{label, result, cash}, {label, result, cash}]}`; `cash` may be 0, positive or negative.
+- life: `{id, when:{minAge?, maxAge?, career?:[..], minCash?}, text, choices:[{label, result, cash}]}`; `cash` may be 0, positive or negative.
 
 ## Engine API (`src/engine/index.js`)
 Pure: `(state, ...) -> new state`. Plain JSON state. `createEngine(data)`, `data = {areas,mountains,locations,births,careers,events}`.

@@ -10,7 +10,7 @@ const repo = path.resolve(__dirname, '..');
 const root = path.dirname(repo);
 const shots = process.argv[2] ?? path.join(require('node:os').tmpdir(), 'bucketlist-shots');
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
-const KEY = 'bucketlist.save.v2';
+const KEY = 'bucketlist.save.v3';
 const base = `/${encodeURIComponent(path.basename(repo))}/`;
 const readJson = (name) => JSON.parse(fs.readFileSync(path.join(repo, 'data', `${name}.json`), 'utf8'));
 const mountains = readJson('mountains');
@@ -54,7 +54,8 @@ function watch(page) {
 const phone = (size) => ({ viewport: size, hasTouch: true, isMobile: true });
 
 // Seconds a person might spend on each kind of screen, for estimating the length of a life.
-const PAUSE = { birth: 8, hub: 5, peak: 4, card: 5, event: 5, outcome: 3, obituary: 20 };
+const PAUSE = { birth: 8, hub: 4, peak: 3, event: 4, barrier: 4, summit: 3, obituary: 20 };
+const byGrade = (grade, n) => mountains.filter((m) => m.grade === grade).slice(0, n).map((m) => m.id);
 
 async function open(browser, url, size, options = {}) {
   // Offline play has its own tests; without it, reloads here stay quick and predictable.
@@ -63,7 +64,7 @@ async function open(browser, url, size, options = {}) {
   const errors = watch(page);
   const tag = `${size.width}x${size.height}`;
   const taken = new Set();
-  const counts = { taps: 0, climbs: 0, cards: 0, events: 0, passes: 0, anim: 0, human: 0 };
+  const counts = { taps: 0, climbs: 0, events: 0, barriers: 0, jobs: 0, human: 0 };
 
   const screen = () => page.getAttribute('#app', 'data-screen');
   const state = () => page.evaluate((k) => JSON.parse(localStorage.getItem(k))?.state, KEY);
@@ -96,24 +97,27 @@ async function open(browser, url, size, options = {}) {
     await tap(selector);
     await check();
   }
-  async function shot(name, full = true) {
+  async function shot(name, full = false) {
     if (taken.has(name)) return;
     taken.add(name);
-    await page.waitForTimeout(700);
+    await page.waitForTimeout(600);
     await page.evaluate(() => Promise.all([...document.images].filter((i) => i.getBoundingClientRect().top < innerHeight).map((i) => i.decode().catch(() => {}))));
     await check();
-    await page.screenshot({ path: path.join(shots, `${tag}-${name}.png`) });
-    if (full && await page.evaluate(() => document.documentElement.scrollHeight > innerHeight + 4)) {
-      await page.screenshot({ path: path.join(shots, `${tag}-${name}-full.png`), fullPage: true });
-    }
+    await page.screenshot({ path: path.join(shots, `${tag}-${name}.png`), fullPage: full });
   }
   // Rewrites the saved life, to reach situations that would take decades.
   async function tamper(change) {
+    // Back out of any page first, so the reload lands on the hub.
+    for (let i = 0; i < 3 && ['peak', 'peaks', 'passport', 'work'].includes(await screen()); i++) {
+      const from = await screen();
+      await page.goBack();
+      await page.waitForFunction((was) => document.querySelector('#app').dataset.screen !== was, from);
+    }
     await page.evaluate(([k, code]) => {
       const game = JSON.parse(localStorage.getItem(k));
       new Function('s', 'ui', code)(game.state, game.ui);
       localStorage.setItem(k, JSON.stringify(game));
-    }, [KEY, change]);
+    }, [KEY, `delete ui.summit; delete ui.birth; s.phase = 'hub'; s.trip = s.barrier = s.pendingEvent = s.summit = null; s.deathAge = 100; ${change}`]);
     await page.reload();
     await page.waitForSelector('#app[data-screen]');
   }
@@ -122,66 +126,70 @@ async function open(browser, url, size, options = {}) {
     await page.waitForTimeout(320);
     await click(selector);
   }
-  // From the hub, opens a peak by way of the full list.
+  // From the hub, opens a mountain by way of the full list.
   async function visit(id) {
     await click('[data-act=go][data-arg=peaks]');
     await page.locator(`[data-act=peak][data-arg=${id}]`).click();
     await page.waitForSelector('#app[data-screen=peak]');
   }
-  // Answers whatever is in the way until the hub or an obituary.
+  // Answers whatever turns up until the hub or an obituary.
   async function settle() {
     for (let i = 0; i < 40; i++) {
       await idle();
       const now = await screen();
-      if (now === 'passing') {
-        await answer('[data-act=event] >> nth=0');
-      } else if (now === 'climb') {
-        const safe = await page.locator('[data-act=card]:not(.turnback)').count();
-        await answer(safe ? '[data-act=card]:not(.turnback) >> nth=0' : '[data-act=card] >> nth=0');
-      } else return now;
+      if (now === 'passing') await answer('[data-act=event] >> nth=0');
+      else if (now === 'climb') await answer('[data-act=barrier]:not([disabled]) >> nth=0');
+      else return now;
     }
     throw new Error('stuck');
   }
 
-  // Plays on until death, as an ordinary player might: usually the near goal, sometimes a bigger one.
+  // Plays on until death, as an ordinary player might: the near goal, sometimes the bigger one, and one better job.
   async function live() {
     let turn = 0;
-    let stuck = 0;
     for (let i = 0; i < 600; i++) {
       await idle();
       const now = await screen();
       if (now === 'obituary') { counts.human += PAUSE.obituary; return; }
       if (now === 'hub') {
-        if ((await state()).phase === 'dead') { await click('[data-act=close-outcome]'); continue; }
-        counts.human += PAUSE.hub + (await page.locator('.result-head').count() ? PAUSE.outcome : 0);
-        if (stuck) { stuck = 0; counts.passes += 1; await tap('[data-act=a-year]'); continue; }
+        const s = await state();
+        counts.human += PAUSE.hub + (await page.locator('.summit').count() ? PAUSE.summit : 0);
         turn += 1;
-        const want = turn % 5 === 0 ? '.goal.stretch' : '.goal.reach';
-        await tap(await page.locator(want).count() ? want : '.goal >> nth=0');
+        if (turn === 3) {
+          await tap('[data-act=go][data-arg=work]');
+          const better = page.locator('.job:not([disabled])').first();
+          if (await better.count()) { await better.click(); counts.taps += 1; counts.jobs += 1; }
+          await idle();
+          if (await screen() === 'work') await tap('[data-act=back]');
+          await page.waitForSelector('#app:not([data-screen=work])');
+          continue;
+        }
+        const open = await page.evaluate(() => [...document.querySelectorAll('.goal')].filter((g) => !g.querySelector('small')).map((g) => g.dataset.arg));
+        if (open.length) await tap(`.goal[data-arg=${open[turn % 4 === 0 && open[1] ? 1 : 0]}]`);
+        else if (await page.locator('[data-act=rest]').count()) await tap('[data-act=rest]');
+        else {
+          // Nothing suggested is open: pick from the list.
+          await tap('[data-act=go][data-arg=peaks]');
+          await tap('[data-act=toggle][data-arg=now]');
+          await tap('.row >> nth=0');
+          await tap('[data-act=set-off]');
+          counts.climbs += 1;
+          assert(s);
+        }
       } else if (now === 'peak') {
         counts.human += PAUSE.peak;
-        const kit = page.locator('.kit .btn:not([disabled])');
-        const go = page.locator('[data-act=set-off], [data-act=save-up]');
-        const s = await state();
-        if (await kit.count() && s.cash > 12000) await tap('.kit .btn');
-        else if (await go.count()) {
-          if (await go.getAttribute('data-act') === 'save-up') counts.passes += 1;
-          else counts.climbs += 1;
-          await go.click();
-          counts.taps += 1;
-        } else { stuck = 1; await tap('[data-act=back]'); await page.waitForSelector('#app:not([data-screen=peak])'); }
-      } else if (now === 'passing' || now === 'climb') {
-        const card = page.locator('[data-act=event], [data-act=card]:not(.turnback)');
-        if (now === 'passing') counts.events += 1;
-        else counts.cards += 1;
-        counts.human += now === 'passing' ? PAUSE.event : PAUSE.card;
-        await page.waitForTimeout(320);
-        if (await card.count()) await card.first().click();
-        else await page.click('[data-act=card] >> nth=0');
-        counts.taps += 1;
-        if (turn % 3 === 0) await check();
+        counts.climbs += 1;
+        await tap('[data-act=set-off]');
+      } else if (now === 'passing') {
+        counts.events += 1;
+        counts.human += PAUSE.event;
+        await answer('[data-act=event] >> nth=0');
+      } else if (now === 'climb') {
+        counts.barriers += 1;
+        counts.human += PAUSE.barrier;
+        await answer('[data-act=barrier]:not([disabled]) >> nth=0');
       }
-      if (i % 7 === 0) await check();
+      if (i % 6 === 0) await check();
     }
     throw new Error('immortal');
   }
@@ -189,8 +197,9 @@ async function open(browser, url, size, options = {}) {
   return { context, page, tag, counts, errors, screen, state, idle, check, tap, click, shot, tamper, answer, visit, settle, live };
 }
 
-async function play(browser, url, size, motion) {
-  const t = await open(browser, url, size, { reducedMotion: motion });
+// One viewport has motion on, so the animations are exercised; the other has it off.
+async function play(browser, url, size, reducedMotion) {
+  const t = await open(browser, url, size, { reducedMotion });
   const { page, tag, counts, screen, state, idle, check, tap, click, shot, tamper, answer, visit, settle } = t;
 
   await page.goto(url);
@@ -209,37 +218,34 @@ async function play(browser, url, size, motion) {
   await click('[data-act=begin]');
   await shot('hub');
   assert(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight), `${tag} the hub fits one screen`);
+  assert.strictEqual(await page.locator('.hubhead > *').count(), 3);
+  assert.strictEqual(await page.locator('.goal').count(), 3);
   await click('.goal.reach');
-  await shot('peak-sheet');
+  await shot('mountain');
   await tap('[data-act=set-off]');
   const firstTaps = counts.taps;
-  assert(firstTaps <= 5, `${firstTaps} taps to the first climb`);
-  await idle();
-  if (await screen() === 'climb') {
-    await shot('climb');
-    // A reload in the middle of a climb keeps the card.
-    const card = await page.textContent('.cardtext');
-    await page.reload();
-    await page.waitForSelector('#app[data-screen=climb]');
-    assert.strictEqual(await page.textContent('.cardtext'), card);
-    await settle();
-  }
-  assert.strictEqual(await screen(), 'hub');
-  await shot('outcome');
+  assert(firstTaps <= 5, `${firstTaps} taps to the first summit`);
+  await shot('years');
+  assert.strictEqual(await settle(), 'hub');
+  assert.strictEqual((await state()).ticked.length, 1);
+  await shot('summit');
+  await page.reload();
+  await page.waitForSelector('.summit');
 
-  // Every screen off the hub, and the back button.
+  // The list, the passport and the back button.
   await click('[data-act=go][data-arg=peaks]');
-  await shot('peaks');
-  assert.match(await page.textContent('#count'), new RegExp(`^${mountains.length} of ${mountains.length}`));
+  await shot('list');
+  assert.strictEqual(await page.locator('.row').count(), mountains.length);
   await page.selectOption('[data-filter=area]', 'uk');
-  await check();
-  assert.match(await page.textContent('#count'), new RegExp(`^${mountains.filter((m) => m.area === 'uk').length} of`));
-  await click('[data-arg=affordable]');
-  await page.selectOption('[data-filter=grade]', '6');
-  await shot('peaks-empty');
-  await click('[data-act=clear-filters]');
-  await page.locator('[data-act=peak][data-arg=everest]').click();
-  await shot('peak-sheet-everest');
+  assert.strictEqual(await page.locator('.row').count(), mountains.filter((m) => m.area === 'uk').length);
+  await click('[data-act=toggle][data-arg=now]');
+  assert.strictEqual(await page.locator('.row .closed, .row em').count(), 0);
+  await page.selectOption('[data-filter=area]', '');
+  await click('[data-act=toggle][data-arg=now]');
+  await page.locator('[data-arg=everest]').click();
+  assert.match(await page.textContent('.closed'), /first\.$/);
+  assert.strictEqual(await page.locator('[data-act=set-off]').count(), 0);
+  await shot('locked');
   await page.goBack();
   await page.waitForSelector('#app[data-screen=peaks]');
   await page.goBack();
@@ -247,84 +253,93 @@ async function play(browser, url, size, motion) {
   await click('[data-act=go][data-arg=passport]');
   await shot('passport');
   await click('[data-act=back]');
-  await click('[data-act=go][data-arg=life]');
-  await shot('life-job');
-  for (const tab of ['study', 'home', 'kit']) {
-    await click(`[data-arg=${tab}][data-act=tab]`);
-    await shot(`life-${tab}`);
-  }
-  await click('[data-act=back]');
-  await click('[data-arg=train][data-act=lifestyle]');
-  assert.strictEqual((await state()).lifestyle, 'train');
 
-  // Saving up: the years go by and end at the mountain.
-  await tamper("s.cash = 0; s.trips = 0; s.lastEventAge = 200; s.goal = null; ui.outcome = false");
+  // Gear: one line, only on a mountain that needs it, and in the price.
+  await tamper(`s.cash = 100000; s.gear = false; s.ticked = ${JSON.stringify(byGrade(3, 2))}`);
+  await visit('mont-blanc');
+  const blanc = mountains.find((m) => m.id === 'mont-blanc');
+  assert.match(await page.textContent('[data-act=set-off]'), new RegExp((blanc.price + 1500).toLocaleString('en-GB')));
+  assert.match(await page.textContent('.dock .fine'), /gear, £1,500/);
+  await shot('gear');
+
+  // A barrier, reloaded before it is answered, then paid.
+  await tamper(`s.cash = 100000; s.age = 25; s.seen = []; s.lastEventAge = 90; s.ticked = ${JSON.stringify(byGrade(2, 2))}`);
   await visit('kilimanjaro');
-  const from = (await state()).age;
-  await tap('[data-act=save-up]');
-  await shot('years', false);
+  await tap('[data-act=set-off]');
   await idle();
-  assert.strictEqual(await screen(), 'peak');
-  assert((await state()).age > from);
-  await shot('years-arrived');
-  await page.goBack(); // to the list it was chosen from
-  await page.goBack();
-  await page.waitForSelector('#app[data-screen=hub]');
-
-  // One expedition a year.
-  await tamper('s.cash = 30000; s.trips = 1');
-  await visit('scafell-pike');
-  if (!(await state()).ticked.includes('scafell-pike')) assert.strictEqual((await page.textContent('.dock .primary')).trim(), 'Next year');
-  await page.goBack();
-  await page.goBack();
-  await page.waitForSelector('#app[data-screen=hub]');
-
-  // Silent sums are said out loud.
-  await tamper('s.cash = 200000; s.goal = null; s.age = 55; s.lastEventAge = 200; s.rng = 12345');
-  await tap('[data-act=a-year]');
+  assert.strictEqual(await screen(), 'climb');
+  const story = await page.textContent('.cardtext');
+  await page.reload();
+  await page.waitForSelector('#app[data-screen=climb] .card');
+  assert.strictEqual(await page.textContent('.cardtext'), story);
+  assert.strictEqual(await page.locator('[data-act=barrier]').count(), 2);
+  assert.match(await page.textContent('[data-arg=pay]'), /Pay £[\d,]+/);
+  assert.match(await page.textContent('[data-arg=wait]'), /Lose a year/);
+  await shot('barrier');
+  await answer('[data-arg=pay]');
   await idle();
-  if (await screen() === 'hub') {
-    assert.match(await page.textContent('.result'), /roofs, cars and relatives.*knees have started/);
-    await shot('hub-notes');
-  }
+  await shot('summit-first-in-africa');
+  assert.match(await page.textContent('.moment'), /First in Africa/);
 
-  // An event, reloaded before it is answered, then answered.
-  await tamper(`s.phase = 'event'; s.goal = null; s.pendingEvent = { id: 't', text: 'A form has arrived.', choices: [{ label: 'Fill it in', result: 'It was the wrong form.', effects: {} }, { label: 'Ignore it', result: 'It returns.', effects: {} }] }; ui.wait = true`);
-  await page.waitForSelector('#app[data-screen=passing]');
+  // Or waited out, which costs a year.
+  await tamper(`s.cash = 100000; s.age = 25; s.lastEventAge = 90; s.ticked = ${JSON.stringify(byGrade(2, 2))}`);
+  await visit('kilimanjaro');
+  await tap('[data-act=set-off]');
+  await idle();
+  const age = (await state()).age;
+  await answer('[data-arg=wait]');
+  await shot('walk-up');
+  await idle();
+  assert.strictEqual((await state()).age, age + 1);
+
+  // An event in the years, reloaded, answered; the years carry on to the top by themselves.
+  await tamper(`s.cash = 9000; s.phase = 'event'; s.trip = { kind: 'climb', peakId: 'ben-nevis', from: s.age }; s.pendingEvent = { id: 't', text: 'Your landlord has increased the rent to reflect the new damp.', choices: [{ label: 'Pay it', result: 'The damp is included.', cash: -400 }] }`);
+  await page.waitForSelector('#app[data-screen=passing] .card');
   await shot('event');
   await page.reload();
   await page.waitForSelector('#app[data-screen=passing] .card');
   await answer('[data-act=event] >> nth=0');
+  assert.strictEqual(await settle(), 'hub');
+  assert((await state()).ticked.includes('ben-nevis'));
+
+  // Work: one tap takes a job; training runs its years at once.
+  await tamper('s.cash = 100000; s.age = 20; s.lastEventAge = 90');
+  await click('[data-act=go][data-arg=work]');
+  await shot('work', true);
+  const before = (await state()).career;
+  await click('.job:not([disabled]):has(em:text-is("Now")) >> nth=0');
+  assert.notStrictEqual((await state()).career, before);
+  assert.strictEqual(await screen(), 'work');
+  await tap('.job:not([disabled]):has-text("years,") >> nth=0');
+  assert.strictEqual(await settle(), 'hub');
+  assert.match(await page.textContent('.result'), /You are now a/);
+
+  // Too late, said plainly; and when nothing at all is open, a year can be waited.
+  await tamper(`s.age = 80; s.lastEventAge = 90; s.ticked = ${JSON.stringify(mountains.filter((m) => m.grade < 3).map((m) => m.id))}`);
+  await visit('everest');
+  assert.match(await page.textContent('.closed'), /^Too late/);
+  await page.goBack();
+  await page.goBack();
   await page.waitForSelector('#app[data-screen=hub]');
-  assert.match(await page.textContent('.result'), /wrong form/);
+  await shot('nothing-open');
+  await click('[data-act=rest]');
+  await idle();
+  assert.strictEqual((await state()).age, 81);
 
-  // A summit, made near certain, and the first stamp from that area.
-  for (let i = 0; i < 8 && !(await state()).ticked.includes('table-mountain'); i++) {
-    await tamper(`s.cash = 40000; s.trips = 0; s.unpaidUsed = 0; s.age = 25; s.kit = 4; s.fitness = 95; s.experience = 100; s.rng = ${i * 977}; ui.outcome = false`);
-    await visit('table-mountain');
-    await tap('[data-act=set-off]');
-    await settle();
-  }
-  assert((await state()).ticked.includes('table-mountain'));
-  assert.match(await page.textContent('.moment'), /First in Africa/);
-  await shot('outcome-summit');
-
-  // A whole life, then an heir, then somebody new. Animations have been seen by now.
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  await t.live();
-  await shot('obituary');
+  // Death, an heir, then somebody new.
+  await tamper('s.deathAge = 82');
+  await click('[data-act=rest]');
+  await idle();
+  await page.waitForSelector('#app[data-screen=obituary]');
+  await shot('obituary', true);
   const dead = await state();
   await click('[data-act=heir]');
   await page.waitForSelector('#app[data-screen=birth]');
   const heir = await state();
   assert.strictEqual(heir.generation, 2);
   assert.deepStrictEqual(heir.ticked, dead.ticked);
-  await shot('birth-heir');
   await click('[data-act=begin]');
-  await tamper('s.age = 99; ui.outcome = false');
-  await tap('[data-act=a-year]');
-  await idle();
-  await page.waitForSelector('#app[data-screen=obituary]');
+  await tamper('s.phase = "dead"; s.death = { age: s.age }');
   await click('[data-act=reborn]');
   await page.waitForSelector('#app[data-screen=birth]');
   assert.deepStrictEqual([(await state()).generation, (await state()).ticked.length], [1, 0]);
@@ -335,80 +350,56 @@ async function play(browser, url, size, motion) {
   await page.waitForSelector('#app[data-screen=title]');
   await shot('title-continue');
   await click('[data-act=new-life]');
-  await shot('confirm-abandon', false);
+  await shot('confirm-abandon');
   await click('dialog button[value=no]');
-  await click('[data-act=continue]');
 
-  // Death on the mountain: find a seed that obliges.
-  await tamper('s.cash = 100000; s.trips = 0; s.kit = 0; s.fitness = 1; s.experience = 0; ui.outcome = false');
-  await visit('matterhorn');
-  await tap('[data-act=set-off]');
-  await idle();
-  await tamper(`s.climb.pressedOn = true; s.climb.stage = s.climb.stages; s.climb.card.choices[0] = { label: 'Press on', result: 'You press on.', pressOn: true }`);
-  const climbing = await page.evaluate((k) => localStorage.getItem(k), KEY);
-  for (let seed = 1; seed < 80; seed++) {
-    await page.evaluate(([k, raw, n]) => {
-      const game = JSON.parse(raw);
-      game.state.rng = n * 7919;
-      localStorage.setItem(k, JSON.stringify(game));
-    }, [KEY, climbing, seed]);
-    await page.reload();
-    await page.waitForSelector('#app[data-screen=climb]');
-    await answer('[data-act=card] >> nth=0');
-    if ((await state()).phase === 'dead') break;
-  }
-  assert.strictEqual((await state()).phase, 'dead', 'found a fatal seed');
-  await idle();
-  await shot('outcome-dead');
-  await click('[data-act=close-outcome]');
-  await shot('obituary-mountain');
-
-  // Corrupt saves never stop the game loading, and version 1 is left alone.
-  for (const junk of ['{not json', 'null', '{"state":{"version":2,"phase":"hub"}}', '{"state":{"version":1,"phase":"year"}}', '[1,2]']) {
-    await page.evaluate(([k, v]) => { localStorage.setItem(k, v); localStorage.setItem('bucketlist.best.v2', v); history.replaceState(null, ''); }, [KEY, junk]);
+  // Corrupt saves never stop the game loading, and older ones are left alone.
+  for (const junk of ['{not json', 'null', '{"state":{"version":3,"phase":"hub"}}', '{"state":{"version":2,"phase":"hub"}}', '[1,2]']) {
+    await page.evaluate(([k, v]) => { localStorage.setItem(k, v); localStorage.setItem('bucketlist.best.v3', v); history.replaceState(null, ''); }, [KEY, junk]);
     await page.reload();
     await page.waitForSelector('#app[data-screen=title]');
     await check();
     await click('[data-act=new-life]');
     await page.waitForSelector('#app[data-screen=birth]');
   }
-  await page.evaluate((k) => { localStorage.clear(); localStorage.setItem('bucketlist.save.v1', '{"state":{"version":1}}'); history.replaceState(null, ''); }, KEY);
+  await page.evaluate(() => { localStorage.clear(); localStorage.setItem('bucketlist.save.v2', '{"state":{"version":2}}'); history.replaceState(null, ''); });
   await page.reload();
   await page.waitForSelector('#app[data-screen=title]');
-  assert.strictEqual(await page.locator('[data-act=continue], #toast.on').count(), 0, 'a v1 save is ignored quietly');
+  assert.strictEqual(await page.locator('[data-act=continue], #toast.on').count(), 0, 'an old save is ignored quietly');
   await click('[data-act=new-life]');
-  assert.strictEqual(await page.evaluate(() => localStorage.getItem('bucketlist.save.v1')), '{"state":{"version":1}}');
+  assert.strictEqual(await page.evaluate(() => localStorage.getItem('bucketlist.save.v2')), '{"state":{"version":2}}');
 
   // Saved text is shown as text.
-  await tamper(`s.name = '<img src=x onerror=alert(1)>'`);
+  await tamper(`ui.birth = true; s.name = '<img src=x onerror=alert(1)>'`);
   assert.strictEqual(await page.locator('h1 img').count(), 0);
   assert.match(await page.textContent('h1'), /<img/);
 
   await t.context.close();
-  console.log(`${tag}: passed (${firstTaps} taps to the first climb)`);
+  console.log(`${tag}: passed (${firstTaps} taps to the first summit)`);
 }
 
-// One life from birth to obituary, counting what it asks of a player.
+// Whole lives from birth to obituary, counting what they ask of a player.
 async function wholeLife(browser, url) {
-  const t = await open(browser, url, { width: 390, height: 844 }, { reducedMotion: 'reduce' });
-  const { page, counts } = t;
-  // Fixed seed, so the printed figures can be compared between runs.
-  await page.addInitScript(() => { crypto.getRandomValues = (a) => { a[0] = 20261231; return a; }; });
-  await page.goto(url);
-  await page.waitForSelector('#app[data-screen=title]');
-  await t.tap('[data-act=new-life]');
-  await t.tap('[data-act=begin]');
-  counts.human = PAUSE.birth;
-  await t.live();
-  const s = await t.state();
-  // What the animations would add with motion on: the held breath, the walk between cards, the years.
-  const animation = counts.climbs * 1.5 + counts.cards * 0.8 + counts.passes * 2;
-  await t.context.close();
-  console.log(`whole life: ${counts.taps} taps, ${counts.climbs} climbs, ${counts.events} events, ${s.ticked.length} ticks, died at ${s.death.age}; `
-    + `about ${Math.round((counts.human + animation) / 60)} minutes (${Math.round(counts.human)} s reading and choosing, ${Math.round(animation)} s of animation)`);
+  const results = await Promise.all([20261231, 7, 99].map(async (seed) => {
+    const t = await open(browser, url, { width: 390, height: 844 }, { reducedMotion: 'reduce' });
+    const { page, counts } = t;
+    // Fixed seeds, so the printed figures can be compared between runs.
+    await page.addInitScript((n) => { crypto.getRandomValues = (a) => { a[0] = n; return a; }; }, seed);
+    await page.goto(url);
+    await page.waitForSelector('#app[data-screen=title]');
+    await t.tap('[data-act=new-life]');
+    await t.tap('[data-act=begin]');
+    counts.human = PAUSE.birth;
+    await t.live();
+    const s = await t.state();
+    await t.context.close();
+    // With motion on, each climb adds about a second of years and a second and a half of walking.
+    const minutes = (counts.human + counts.climbs * 2.5) / 60;
+    return `  ${counts.taps} taps, ${s.ticked.length} ticks, died at ${s.death.age}; ${counts.events} events, ${counts.barriers} barriers, about ${Math.round(minutes)} minutes`;
+  }));
+  console.log(`whole lives:\n${results.join('\n')}`);
 }
 
-const kicker = (page) => page.textContent('.title .kicker');
 const cacheNames = (page) => page.evaluate(() => caches.keys());
 const installed = (page) => page.evaluate(() => navigator.serviceWorker.ready.then(() => true));
 
@@ -470,13 +461,14 @@ async function updates(browser) {
   const source = fs.readFileSync(path.join(repo, 'src/ui/screen-home.js'), 'utf8');
   // Each release changes one string in the code and the number of mountains in the data.
   const release = (label, count) => {
-    site.overrides.set('src/ui/screen-home.js', source.replace('See the world while your knees last', label));
+    site.overrides.set('src/ui/screen-home.js', source.replace('One life.', label));
     site.overrides.set('data/mountains.json', JSON.stringify(mountains.slice(0, count)));
   };
   const load = async () => {
     await page.reload();
     await page.waitForSelector('#app[data-screen=title]');
-    return [await kicker(page), Number((await page.textContent('.strap')).match(/(\d+) famous/)[1])];
+    const [, label, count] = (await page.textContent('.strap')).match(/^(.*?) (\d+) famous/);
+    return [label, Number(count)];
   };
   release('First edition', 12);
   await page.goto(site.url);
