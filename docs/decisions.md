@@ -9,5 +9,8 @@
 - **Yearly turns** (default): about 60 turns x 30 seconds fits the target length.
 - **Time in weeks, not days** (default): keeps each turn to one or two climbs.
 
+- **Poster art style approved** (owner), on condition that every image is unique and accurate.
+- **Easier start** (default): grade 1 odds raised so a healthy 18-year-old in trainers has fair odds on a stroll.
+
 ## Open for the owner (default in use)
 Era: modern. Mountain death: yes, rare. Next chapter: undecided. Monetisation: none. Name: *Bucket List*.

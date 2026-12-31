@@ -28,6 +28,10 @@ Paper background #f3ead7, ink #22303a, accent rust #b5482a, moss #56704a. Railwa
 
 ## Generator notes
 - Views are automatic; `tools/peak-views.json` pins a hand-picked viewpoint where the automatic one is weak. Check every unpinned peak on a contact sheet.
-- Terrain data smooths sharp summits by up to 60 m. Small rock features missing from it (the Inaccessible Pinnacle's blade) are drawn by hand. Foreground lochs and walls are decorative.
+- Terrain data smooths sharp summits by up to 60 m. Small rock features missing from it (the Inaccessible Pinnacle's blade) are drawn by hand. Foreground must not mislead: see the owner rule below.
 - Known limits: skies and foregrounds repeat (add variety before 200); flat moors such as Kinder Scout look plain.
 - Credits screen must attribute the elevation data (Terrain Tiles on AWS and its source providers).
+
+## Owner rule (2026-12-31): every image unique and accurate
+- **Accurate:** the mountain's shape comes from its own terrain and is never swapped, stretched beyond the shared vertical scale, or borrowed. Show a loch, lake or sea only where the terrain has water there. Hand-drawn additions only for real, documented features, listed in `peak-views.json`.
+- **Unique:** no two peaks share a silhouette and composition. Checked by script and by eye.

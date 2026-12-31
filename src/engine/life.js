@@ -12,8 +12,14 @@ export function newLife(data, { seed, family } = {}) {
   const firstJobs = data.careers.careers.filter((c) => !c.needs && !c.minFitness);
   const name = `${pick(s, CONFIG.names.first)} ${family?.surname ?? pick(s, CONFIG.names.last)}`;
   const inherited = family?.cash ?? 0;
-  let text = `You were born in ${place.name}. Your parents ${birth.parents}. They have left you ${pounds(cash)} and ${birth.item}.`;
-  if (family) text += ` From ${family.from}, your ${family.relation === 'godchild' ? 'godparent' : 'relative'}: ${pounds(inherited)} after tax and a list.`;
+  const own = `${pounds(cash)} and ${birth.item}`;
+  const list = inherited > 0 ? `${pounds(inherited)} after tax, and a list` : 'no money, and a list';
+  let text = `You were born in ${place.name}. Your parents ${birth.parents}. They have left you ${own}.`;
+  if (family?.relation === 'child') {
+    text = `You were born in ${place.name}. Your parent was ${family.from}, who has left you ${list}. The other side of the family has contributed ${own}.`;
+  } else if (family) {
+    text += ` ${family.from}, your ${family.relation === 'godchild' ? 'godparent' : "parent's sibling"}, has left you ${list}.`;
+  }
 
   return Object.assign(s, {
     phase: 'birth',
@@ -79,6 +85,7 @@ export function obituary(data, s) {
     ? find(data.careers.courses, s.study.courseId, 'course').name
     : find(data.careers.careers, s.career, 'job').name;
   const failures = Object.entries(s.failures)
+    .filter(([peakId]) => !s.ticked.includes(peakId))
     .map(([peakId, times]) => ({ peakId, name: peakName(peakId), times }))
     .sort((a, b) => b.times - a.times);
   const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
@@ -89,7 +96,7 @@ export function obituary(data, s) {
       : `${s.name} has died at home, aged ${s.death.age}.`,
     `They climbed ${plural(ownTicks.length, 'mountain')}. Their last known position in employment was ${job.toLowerCase()}.`,
   ];
-  if (failures.length) lines.push(`${failures[0].name} defeated them ${plural(failures[0].times, 'time')}. They blamed the weather.`);
+  if (failures.length) lines.push(`${failures[0].name} defeated them ${failures[0].times === 1 ? 'once' : plural(failures[0].times, 'time')}. They blamed the weather.`);
   if (s.inherited.length) lines.push(`The family list stands at ${s.ticked.length}.`);
   lines.push(s.cash > 0 ? `They leave ${pounds(s.cash)}, which someone will want.` : 'They leave no money, and the debts go with them.');
 

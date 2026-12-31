@@ -37,11 +37,11 @@ export const CONFIG = {
   },
 
   odds: {
-    base: 55,
+    base: 70,
     fitnessMid: 50,
     fitnessWeight: 0.5,
     experienceWeight: 0.4,
-    need: { 1: 0, 2: 12, 3: 28, 4: 48, 5: 68 },
+    need: { 1: 0, 2: 15, 3: 38, 4: 62, 5: 83 },
     kitShort: -12,
     kitExtra: 3,
     season: { spring: 0, summer: 5, autumn: 0, winter: 0 },

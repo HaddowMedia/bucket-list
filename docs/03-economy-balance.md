@@ -27,8 +27,8 @@ Today's prices, one modern era, no inflation. Implemented in `src/engine/config.
 - Injury: lose 15-30 fitness and the rest of the year's weeks.
 
 ## Climb odds
-`score = 55 + 0.5*(fitness-50) + 0.4*experience - need + kit + season + route + guide + cards`
-- need by grade: 0, 12, 28, 48, 68
+`score = 70 + 0.5*(fitness-50) + 0.4*experience - need + kit + season + route + guide + cards`
+- need by grade: 0, 15, 38, 62, 83
 - kit: -12 per level short, +3 if above
 - season: summer +5, spring/autumn 0, winter `-(8 + 4*grade)`
 - safe route +10, guide +25, cards usually -10..+10
@@ -36,4 +36,4 @@ Today's prices, one modern era, no inflation. Implemented in `src/engine/config.
 - On failure: injured if margin > 25, else turned back. Dead only if grade 3+, final odds < 40, player pressed on, then 12% of failures.
 
 ## Heir
-Random birth of their own, plus 60% of positive cash, kit level -1 (min 0), starts at 18 with experience 10. Debts die with you.
+Random birth of their own (cash included), plus 60% of positive cash, kit level -1 (min 0), starts at 18 with experience 10. Debts die with you.

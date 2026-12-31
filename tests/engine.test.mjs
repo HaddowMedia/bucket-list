@@ -79,11 +79,11 @@ test('money: pay, tax, bills, interest and overtime', () => {
 test('odds follow the formula, clamp and are worded', () => {
   const s = { fitness: 50, experience: 0, kit: 0 };
   const opts = { season: 'spring', route: 'standard', guide: false };
-  assert.equal(computeOdds(s, 1, opts), 55);
-  assert.equal(computeOdds(s, 1, { ...opts, season: 'summer' }), 60);
-  assert.equal(computeOdds(s, 1, { ...opts, season: 'winter' }), 55 - 12 - 12);
-  assert.equal(computeOdds(s, 3, opts), 55 - 28 - 24);
-  assert.equal(computeOdds({ ...s, kit: 4 }, 1, { ...opts, route: 'safe', guide: true }), 93);
+  assert.equal(computeOdds(s, 1, opts), 70);
+  assert.equal(computeOdds(s, 1, { ...opts, season: 'summer' }), 75);
+  assert.equal(computeOdds(s, 1, { ...opts, season: 'winter' }), 70 - 12 - 12);
+  assert.equal(computeOdds(s, 3, opts), 70 - 38 - 24);
+  assert.equal(computeOdds({ ...s, fitness: 20, kit: 4 }, 1, { ...opts, route: 'safe', guide: true }), 93);
   assert.equal(computeOdds(s, 5, { ...opts, season: 'winter' }), CONFIG.odds.min);
   assert.equal(computeOdds({ fitness: 100, experience: 100, kit: 4 }, 1, opts), CONFIG.odds.max);
   assert.deepEqual([80, 60, 40, 39].map(oddsWord), ['Likely', 'Fair', 'Risky', 'Daft']);
@@ -221,4 +221,21 @@ test('data references are all valid', () => {
     e.when?.season?.forEach((x) => assert.ok(CONFIG.seasons.includes(x), e.id));
     if (e.kind === 'climb' && (e.when?.maxGrade ?? 5) >= 3) assert.ok(e.choices.some((c) => c.turnBack), e.id);
   }
+});
+
+test('heir text matches the relationship, and obituaries omit beaten failures', () => {
+  const dead = { ...ready(), phase: 'dead', death: { age: 80, cause: 'old-age' }, ticked: ['pen-y-fan'], failures: { 'pen-y-fan': 3, tryfan: 1 } };
+  for (const seed of [0, 1, 2, 3]) {
+    const { relation, birth } = engine.newHeir(dead, { seed });
+    assert.equal(birth.text.includes(`Your parent was ${dead.name}`), relation === 'child');
+    assert.equal(birth.text.includes('Your parents'), relation !== 'child');
+  }
+  const { text } = engine.obituary(dead);
+  assert.ok(!text.includes('Pen y Fan defeated'));
+  assert.ok(text.includes('Tryfan defeated them once.'));
+});
+
+test('an ordinary 18-year-old has reasonable odds on a grade 1 walk', () => {
+  const s = ready({ fitness: 46, kit: 0 });
+  assert.ok(engine.peakQuote(s, 'pen-y-fan', { season: 'summer', route: 'standard', guide: false }).odds >= 60);
 });
