@@ -8,7 +8,7 @@ Today's prices, one modern era, no inflation. Implemented in `src/engine/config.
 - No single strategy beats every other by more than 25%
 
 ## Money (per year)
-`savings change = pay - tax - rent - living costs`. Tax is 25% of pay above 12,000. Living costs 9,000. Overtime: 1 week = 2.5% of annual pay, minimum 300. Cash below zero = debt at 10% a year; no climbs costing money while in debt over 2,000.
+`savings change = pay - tax - rent - living costs`. Tax is 25% of pay above 12,000. Living costs 9,000. Overtime: 1 week = 2.5% of annual pay, minimum 300. Cash below zero = debt at 10% a year; no climbs costing money while in debt over 2,000. Moving home costs 500, once a year. Course fees are paid yearly and may cause debt. Life event chance: 60% a year.
 
 ## Climb cost
 `travel + daily costs + guide`
@@ -23,7 +23,7 @@ Today's prices, one modern era, no inflation. Implemented in `src/engine/config.
 ## Body
 - Fitness 0-100. Ceiling by age: 100 to 30, then -0.9 a year to 60, then -2 a year. Drifts -3 a year untrained. Train +8. Climb + grade.
 - Experience 0-100: summit + 2 x grade, failure + grade.
-- Death by age: none under 40; yearly chance `0.0004 * 1.105^(age-40)`, certain at 100.
+- Death by age: none under 40; yearly chance `0.001 * 1.105^(age-40)`, certain at 100 (median about 82).
 - Injury: lose 15-30 fitness and the rest of the year's weeks.
 
 ## Climb odds
@@ -36,4 +36,4 @@ Today's prices, one modern era, no inflation. Implemented in `src/engine/config.
 - On failure: injured if margin > 25, else turned back. Dead only if grade 3+, final odds < 40, player pressed on, then 12% of failures.
 
 ## Heir
-Gets 60% of positive cash, kit level -1 (min 0), starts at 18 with experience 10. Debts die with you.
+Random birth of their own, plus 60% of positive cash, kit level -1 (min 0), starts at 18 with experience 10. Debts die with you.

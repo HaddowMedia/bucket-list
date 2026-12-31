@@ -24,7 +24,7 @@ Study replaces work for its duration: low income, many free weeks.
 1. Peak sheet: picture, grade, facts, total cost, honest odds in words ("Likely", "Risky", "Daft").
 2. Choose season (spring/summer/autumn/winter), route (**standard** or **safe**: the safe route costs an extra week but improves odds), and guide (yes/no; required on grade 5 unless very experienced).
 3. Event cards: 0-1 (grades 1-2), 2 (grade 3), 3 (grade 4), 4 (grade 5). Each choice changes the odds, may cost money, or offers to turn back safely.
-4. Outcome: summit, turned back, injured, or dead. Death needs a grade 3+ peak AND poor odds or pressing on after a warning. Never from a well-prepared climb.
+4. Outcome: summit, turned back, injured, or dead. Death needs a grade 3+ peak AND poor odds AND pressing on after a warning. Never from a well-prepared climb.
 A ticked peak can't be re-ticked. Failed climbs still give some experience.
 
 ### Death and after

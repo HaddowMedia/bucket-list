@@ -1,0 +1,16 @@
+[
+  {"id": "portree", "name": "Portree", "region": "skye-islands", "rent": 5600, "payFactor": 0.9, "weight": 3, "blurb": "Harbour, painted houses, and a waiting list for anything with a door."},
+  {"id": "wick", "name": "Wick", "region": "northwest-highlands", "rent": 4000, "payFactor": 0.86, "weight": 3, "blurb": "Far north. The rent is low because the wind is included."},
+  {"id": "fort-william", "name": "Fort William", "region": "central-highlands", "rent": 5400, "payFactor": 0.92, "weight": 4, "blurb": "Lives in the shadow of Ben Nevis, and also in its rain."},
+  {"id": "aviemore", "name": "Aviemore", "region": "cairngorms", "rent": 6000, "payFactor": 0.92, "weight": 3, "blurb": "Sells fleeces to people who already own fleeces."},
+  {"id": "aberdeen", "name": "Aberdeen", "region": "cairngorms", "rent": 5800, "payFactor": 1.05, "weight": 6, "blurb": "Granite, gulls and the memory of oil money."},
+  {"id": "glasgow", "name": "Glasgow", "region": "southern-scotland", "rent": 6600, "payFactor": 1.02, "weight": 10, "blurb": "Tenements, rain, and a train north if it is running."},
+  {"id": "keswick", "name": "Keswick", "region": "lake-district", "rent": 7000, "payFactor": 0.9, "weight": 3, "blurb": "Every third shop sells boots. The others sell pencils."},
+  {"id": "sheffield", "name": "Sheffield", "region": "pennines", "rent": 5800, "payFactor": 0.98, "weight": 10, "blurb": "Seven hills and a bus to the moors that sometimes exists."},
+  {"id": "llanberis", "name": "Llanberis", "region": "snowdonia", "rent": 5000, "payFactor": 0.88, "weight": 3, "blurb": "Slate tips, a lake, and Yr Wyddfa out of the back window."},
+  {"id": "merthyr-tydfil", "name": "Merthyr Tydfil", "region": "south-wales", "rent": 4400, "payFactor": 0.88, "weight": 6, "blurb": "Once made the iron for the world. The world did not write."},
+  {"id": "belfast", "name": "Belfast", "region": "northern-ireland", "rent": 5600, "payFactor": 0.94, "weight": 8, "blurb": "The mountains are visible from the city, between showers."},
+  {"id": "kensington", "name": "Kensington", "region": "lowlands", "rent": 14500, "payFactor": 1.45, "weight": 3, "blurb": "White houses, black doors, and basements going down to the water table."},
+  {"id": "birmingham", "name": "Birmingham", "region": "lowlands", "rent": 7000, "payFactor": 1.04, "weight": 12, "blurb": "A long way from any summit in every direction, evenly."},
+  {"id": "skegness", "name": "Skegness", "region": "lowlands", "rent": 4600, "payFactor": 0.86, "weight": 4, "blurb": "Entirely flat. The highest point is a helter-skelter."}
+]

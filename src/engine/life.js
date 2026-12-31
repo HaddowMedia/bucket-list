@@ -1,0 +1,109 @@
+// Birth, inheritance and the obituary.
+import { CONFIG } from './config.js';
+import { GameError, clone, find, pounds } from './util.js';
+import { pick, randInt, weighted } from './rng.js';
+
+export function newLife(data, { seed, family } = {}) {
+  if (!Number.isFinite(seed)) throw new GameError('A new life needs a seed.');
+  const s = { version: CONFIG.stateVersion, seed, rng: seed | 0 };
+  const place = weighted(s, data.locations);
+  const birth = weighted(s, data.births.filter((b) => b.places === 'any' || b.places.includes(place.id)));
+  const cash = randInt(s, ...birth.cash);
+  const firstJobs = data.careers.careers.filter((c) => !c.needs && !c.minFitness);
+  const name = `${pick(s, CONFIG.names.first)} ${family?.surname ?? pick(s, CONFIG.names.last)}`;
+  const inherited = family?.cash ?? 0;
+  let text = `You were born in ${place.name}. Your parents ${birth.parents}. They have left you ${pounds(cash)} and ${birth.item}.`;
+  if (family) text += ` From ${family.from}, your ${family.relation === 'godchild' ? 'godparent' : 'relative'}: ${pounds(inherited)} after tax and a list.`;
+
+  return Object.assign(s, {
+    phase: 'birth',
+    name,
+    age: CONFIG.life.startAge,
+    birth: { id: birth.id, place: place.id, tier: birth.tier, cash, item: birth.item, text },
+    location: place.id,
+    cash: cash + inherited,
+    fitness: birth.fitness,
+    experience: family ? CONFIG.heir.experience : 0,
+    education: birth.education,
+    qualifications: [],
+    kit: family?.kit ?? 0,
+    career: pick(s, firstJobs).id,
+    careerYears: 0,
+    study: null,
+    weeks: 0,
+    yearOpen: false,
+    trained: false,
+    moves: 0,
+    ticked: [...(family?.ticked ?? [])],
+    inherited: [...(family?.ticked ?? [])],
+    failures: {},
+    seen: [],
+    generation: family?.generation ?? 1,
+    ancestors: clone(family?.ancestors ?? []),
+    relation: family?.relation ?? null,
+    pendingEvent: null,
+    climb: null,
+    lastClimb: null,
+    lastResult: null,
+    lastYear: null,
+    death: null,
+  });
+}
+
+export function newHeir(data, dead, { seed } = {}) {
+  if (dead.phase !== 'dead') throw new GameError('Inheritance usually waits for a death.');
+  const h = CONFIG.heir;
+  const relation = h.relations[Math.abs(seed | 0) % h.relations.length];
+  return newLife(data, {
+    seed,
+    family: {
+      from: dead.name,
+      relation,
+      surname: dead.name.split(' ').slice(1).join(' '),
+      cash: Math.floor(Math.max(0, dead.cash) * h.cashShare),
+      kit: Math.max(0, dead.kit - h.kitDrop),
+      ticked: dead.ticked,
+      generation: dead.generation + 1,
+      ancestors: [...dead.ancestors, {
+        name: dead.name, age: dead.death.age, ticks: dead.ticked.length - dead.inherited.length, cause: dead.death.cause,
+      }],
+    },
+  });
+}
+
+export function obituary(data, s) {
+  if (s.phase !== 'dead') throw new GameError('It is too early for an obituary.');
+  const peakName = (id) => find(data.mountains, id, 'mountain').name;
+  const ownTicks = s.ticked.filter((id) => !s.inherited.includes(id));
+  const job = s.study
+    ? find(data.careers.courses, s.study.courseId, 'course').name
+    : find(data.careers.careers, s.career, 'job').name;
+  const failures = Object.entries(s.failures)
+    .map(([peakId, times]) => ({ peakId, name: peakName(peakId), times }))
+    .sort((a, b) => b.times - a.times);
+  const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
+  const lines = [
+    s.death.cause === 'mountain'
+      ? `${s.name} died on ${peakName(s.death.peakId)}, aged ${s.death.age}.`
+      : `${s.name} has died at home, aged ${s.death.age}.`,
+    `They climbed ${plural(ownTicks.length, 'mountain')}. Their last known position in employment was ${job.toLowerCase()}.`,
+  ];
+  if (failures.length) lines.push(`${failures[0].name} defeated them ${plural(failures[0].times, 'time')}. They blamed the weather.`);
+  if (s.inherited.length) lines.push(`The family list stands at ${s.ticked.length}.`);
+  lines.push(s.cash > 0 ? `They leave ${pounds(s.cash)}, which someone will want.` : 'They leave no money, and the debts go with them.');
+
+  return {
+    headline: `${s.name}, ${s.death.age}`,
+    name: s.name,
+    age: s.death.age,
+    cause: s.death.cause,
+    peakId: s.death.peakId ?? null,
+    ticks: ownTicks.length,
+    familyTicks: s.ticked.length,
+    lastJob: job,
+    failures,
+    lines,
+    text: lines.join(' '),
+  };
+}

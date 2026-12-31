@@ -1,0 +1,22 @@
+{
+  "careers": [
+    {"id": "warehouse", "name": "Warehouse picker", "needs": null, "pay": [21000, 22000, 23500, 25000], "freeWeeks": 4, "fitnessPerYear": 3, "blurb": "Twelve miles a shift, none of them scenic."},
+    {"id": "care-assistant", "name": "Care assistant", "needs": null, "pay": [20000, 21000, 22500, 24000], "freeWeeks": 4, "fitnessPerYear": 1, "blurb": "Essential work, priced as though optional."},
+    {"id": "kitchen-porter", "name": "Kitchen porter", "needs": null, "pay": [19000, 20000, 21000, 22000], "freeWeeks": 5, "fitnessPerYear": 0, "blurb": "Hot, wet and finished at one in the morning."},
+    {"id": "call-centre", "name": "Call centre agent", "needs": null, "pay": [21000, 22500, 24000, 26000], "freeWeeks": 4, "fitnessPerYear": -2, "blurb": "Your call is important. You are the one saying so."},
+    {"id": "delivery", "name": "Delivery driver", "needs": null, "pay": [22000, 23000, 24500, 26000], "freeWeeks": 4, "fitnessPerYear": -1, "blurb": "Paid per parcel in everything but name."},
+    {"id": "path-repair", "name": "Upland path repairer", "needs": null, "pay": [19000, 20500, 22000, 24000], "freeWeeks": 5, "fitnessPerYear": 6, "minFitness": 50, "blurb": "You move rocks uphill so strangers can walk on them."},
+    {"id": "electrician", "name": "Electrician", "needs": "electrical", "pay": [28000, 33000, 37000, 42000], "freeWeeks": 5, "fitnessPerYear": 0, "blurb": "Sucks teeth professionally at other electricians."},
+    {"id": "nurse", "name": "Nurse", "needs": "nursing", "pay": [29000, 33000, 37000, 43000], "freeWeeks": 4, "fitnessPerYear": 1, "blurb": "A pay rise is under review. It has been for some time."},
+    {"id": "teacher", "name": "Teacher", "needs": "degree", "pay": [30000, 36000, 42000, 48000], "freeWeeks": 8, "fitnessPerYear": 0, "blurb": "Long holidays, all of them at peak prices."},
+    {"id": "procurement", "name": "Procurement officer", "needs": "degree", "pay": [31000, 38000, 46000, 56000], "freeWeeks": 5, "fitnessPerYear": -2, "blurb": "You buy things in quantities, after three quotes."},
+    {"id": "software", "name": "Software developer", "needs": "degree", "pay": [34000, 45000, 56000, 68000], "freeWeeks": 4, "fitnessPerYear": -3, "blurb": "Well paid to sit very still."},
+    {"id": "instructor", "name": "Outdoor instructor", "needs": "instructor-ticket", "pay": [22000, 25000, 28000, 31000], "freeWeeks": 7, "fitnessPerYear": 5, "blurb": "You say it is only a bit further. Often it is."}
+  ],
+  "courses": [
+    {"id": "apprenticeship", "name": "Electrical apprenticeship", "years": 3, "cost": 0, "needsEducation": 0, "grants": "electrical", "freeWeeks": 5, "income": 15000, "blurb": "Three years of holding the torch."},
+    {"id": "outdoor-ticket", "name": "Instructor qualifications", "years": 1, "cost": 2400, "needsEducation": 0, "grants": "instructor-ticket", "freeWeeks": 8, "income": 12000, "blurb": "Certificates proving you can be lost in charge of others."},
+    {"id": "nursing-degree", "name": "Nursing degree", "years": 3, "cost": 3000, "needsEducation": 1, "grants": "nursing", "freeWeeks": 6, "income": 12000, "blurb": "Lectures, placements, and placements about placements."},
+    {"id": "degree", "name": "University degree", "years": 3, "cost": 9000, "needsEducation": 2, "grants": "degree", "freeWeeks": 9, "income": 11000, "blurb": "Three years, a large loan and a view on cheese."}
+  ]
+}
