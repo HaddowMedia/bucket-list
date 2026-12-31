@@ -2,20 +2,6 @@
 // generic ground cover. Neither ever adds water or a landmark: those come from the terrain.
 import { num } from './raster.mjs';
 
-export const PALETTES = {
-  'skye-islands': { rock: '#56637a', turf: '#3f7270' },
-  'northwest-highlands': { rock: '#a9593f', turf: '#8a7a4c' },
-  'central-highlands': { rock: '#7b6488', turf: '#66704f' },
-  cairngorms: { rock: '#b98b86', turf: '#8b8d80' },
-  'southern-scotland': { rock: '#8f8166', turf: '#8c9a5e' },
-  'lake-district': { rock: '#7e6f73', turf: '#bd7436' },
-  pennines: { rock: '#77594a', turf: '#a98a3f' },
-  snowdonia: { rock: '#6f6587', turf: '#6f7f4a' },
-  'south-wales': { rock: '#a95a48', turf: '#749246' },
-  'northern-ireland': { rock: '#7f7f86', turf: '#45734e' },
-};
-export const DEFAULT_PALETTE = { rock: '#77706c', turf: '#6f7f50' };
-
 const time = (sky, haze, light, shadow, disc, cloud, sunUp, tint, skies) => ({ sky, haze, light, shadow, disc, cloud, sunUp, tint, skies });
 export const TIMES = {
   dawn: time(['#8d9bb8', '#c3adb6', '#e9bfa9', '#f6d9ae'], '#e0c4bd', '#ffcf8c', '#232a55', '#fbe8c4', '#f2d3c0', 16, ['#d99a8a', 0.08], ['clear', 'streaks', 'mist', 'mackerel']),
@@ -27,6 +13,9 @@ export const TIMES = {
   evening: time(['#2f3a63', '#565585', '#8b6f92', '#c9908a'], '#8f7f9c', '#e8a9a0', '#1a1c3d', '#f6dcc0', '#4a4874', 12, ['#514a80', 0.2], ['stars', 'streaks', 'mist', 'bank']),
   overcast: time(['#8c989c', '#a5afaf', '#c0c5bd', '#d9d8c8'], '#bdc3bd', '#e9e6d2', '#2e3b47', null, '#e4e3d6', 32, ['#8c989c', 0.12], ['rain', 'bank', 'mist', 'streaks']),
   winter: time(['#8499ac', '#aebdc4', '#d2d6d0', '#eee4d0'], '#d5dcd8', '#fff3dc', '#2c3b58', '#fbf0d8', '#eef0ea', 14, ['#9fb4c8', 0.14], ['clear', 'mackerel', 'bank', 'mist']),
+  summit: time(['#1f4a80', '#3f74a8', '#86aac6', '#d5dfdd'], '#a9c2d6', '#ffe9bd', '#1b2750', '#fff6da', '#eef2f4', 24, ['#ffffff', 0], []),
+  desert: time(['#7795a8', '#adbdb9', '#dccfae', '#eddcb4'], '#e2cba6', '#ffd99a', '#4a3050', '#fff3cf', '#f6ead0', 24, ['#e0a860', 0.1], []),
+  haze: time(['#8aa3a8', '#aebfb8', '#cdd6c6', '#e6e4cd'], '#c8d5c8', '#fbf2cf', '#1f4040', '#f8f0cc', '#eef0e4', 34, ['#8fb0a0', 0.08], []),
   moonlit: time(['#17233f', '#22345a', '#33496d', '#4d647f'], '#56708a', '#c9dbe6', '#0c1129', '#eee9d0', '#3d5579', 26, ['#1d2f55', 0.42], ['stars', 'mist', 'streaks', 'stars']),
 };
 
@@ -57,7 +46,7 @@ function cumulus(x, y, size, fill, opacity) {
   return `<path fill="${fill}" opacity="${opacity}" d="M${x} ${y}h${s(66)}q${s(8)}-${s(1)} ${s(2)}-${s(9)}q-${s(6)}-${s(8)}-${s(15)}-${s(4)}q-${s(3)}-${s(16)}-${s(19)}-${s(13)}q-${s(13)} ${s(2)}-${s(14)} ${s(13)}q-${s(12)}-${s(4)}-${s(17)} ${s(4)}q-${s(9)} ${s(1)}-${s(3)} ${s(9)}z"/>`;
 }
 
-export function sky(timeName, kind, rand, cam) {
+export function sky(timeName, kind, rand, cam, view = {}) {
   const t = TIMES[timeName];
   // the band edges rise, fall or sag a little, so no two skies are ruled alike
   const edges = [0, 40 + rand() * 34, 88 + rand() * 30, 132 + rand() * 30], sag = (rand() - 0.5) * 26, slope = (rand() - 0.5) * 18;
@@ -68,11 +57,24 @@ export function sky(timeName, kind, rand, cam) {
   const night = timeName === 'moonlit' || timeName === 'evening';
   let sx = int(cam.cx + side * (70 + rand() * 90)), sy = int(night ? 30 + rand() * 45 : 45 + rand() * 75);
   if (timeName === 'sunrise' || timeName === 'dawn') sy = int(Math.max(50, cam.summitY + 8 + rand() * 45));
-  sx = Math.max(32, Math.min(368, sx));
+  sx = Math.max(32, Math.min(368, view.sunX ?? sx));
+  sy = view.sunY ?? sy;
 
-  if (kind === 'stars' || timeName === 'moonlit') {
+  if (kind === 'stars' || kind === 'aurora' || timeName === 'moonlit') {
     const count = kind === 'stars' ? 55 : 22;
     for (let i = 0; i < count; i++) s += `<circle cx="${int(rand() * 400)}" cy="${int(rand() * 130)}" r="${rand() < 0.12 ? 1.4 : 0.7}" fill="#ece9d6"/>`;
+  }
+  if (kind === 'aurora') {
+    for (const [y, c, o] of [[34, '#7be0a8', 0.55], [62, '#9af0c0', 0.35], [20, '#a78fd0', 0.3]]) {
+      const a = int(y + rand() * 20), b = int(y + rand() * 30 - 15);
+      s += `<path fill="${c}" opacity="${o}" d="M0 ${a + 30}Q90 ${b - 34} 200 ${a}T400 ${b}v26Q300 ${b + 58} 200 ${a + 24}T0 ${a + 58}z"/>`;
+    }
+  }
+  if (kind === 'lenticular') {
+    for (let i = 0; i < 3; i++) {
+      const x = int(i === 0 ? cam.cx - 70 : rand() * 330), y = int(26 + i * 24 + rand() * 12), len = int(90 - i * 18 + rand() * 40);
+      s += `<path fill="${t.cloud}" opacity=".85" d="M${x} ${y}q${int(len / 2)}-${int(len / 7)} ${len} 0q-${int(len / 2)} ${int(len / 11)}-${len} 0zM${x + 14} ${y + 9}q${int(len * 0.36)}-9 ${int(len * 0.72)} 0q-${int(len * 0.36)} 5-${int(len * 0.72)} 0z"/>`;
+    }
   }
   if (kind === 'rays') {
     let d = '';
@@ -81,7 +83,7 @@ export function sky(timeName, kind, rand, cam) {
     }
     s += `<path fill="${t.disc ?? t.sky[3]}" opacity=".16" d="${d}"/>`;
   }
-  if (t.disc && kind !== 'rain') {
+  if (t.disc && kind !== 'rain' && view.disc !== false) {
     const r = int(night ? 10 + rand() * 6 : 17 + rand() * 11);
     s += `<circle cx="${sx}" cy="${sy}" r="${r + 8}" fill="${t.disc}" opacity=".2"/><circle cx="${sx}" cy="${sy}" r="${r}" fill="${t.disc}"/>`;
     // a crescent: the sky's own colour bites into the moon
@@ -130,20 +132,10 @@ export function mistBands(timeName, rand, summitY, baseY) {
 
 // ---------- foregrounds ----------
 
-/** Which kinds of ground cover are believable where the viewer stands. */
-export function groundChoices({ elevation, slope, region }) {
-  const kinds = ['moor', 'boulders'];
-  if (elevation < 800 && region !== 'cairngorms') kinds.push('heather', 'heather');
-  if (elevation < 600) kinds.push('grass', 'grass');
-  if (elevation < 450) kinds.push('bracken', 'bracken', 'pines');
-  if (elevation < 450 && slope < 9) kinds.push('wall', 'wall', 'gate');
-  if (slope > 12 || elevation > 650) kinds.push('scree', 'boulders');
-  return kinds;
-}
-
 /** `low` keeps everything near the bottom edge so that real water behind stays in view. */
 export function foreground(kind, pal, timeName, rand, low) {
   const t = TIMES[timeName];
+  if (!kind || kind === 'none') return '';
   const dark = mix(mix(pal.turf, t.shadow, 0.6), ...t.tint);
   const darker = mix(dark, t.shadow, 0.45);
   const bright = mix(mix(pal.turf, t.light, 0.15), ...t.tint);
@@ -160,6 +152,42 @@ export function foreground(kind, pal, timeName, rand, low) {
     return [x, int(Math.min(292, ground(x) + 6 + rand() * (292 - ground(x))))];
   };
   let s = hill(0, kind === 'scree' || kind === 'boulders' ? darker : dark);
+  if (kind === 'sand' || kind === 'snow') {
+    const base = kind === 'snow' ? '#dfe6ee' : '#cf9d5e';
+    const face = mix(mix(base, t.shadow, 0.22), ...t.tint), shadow = mix(mix(base, t.shadow, 0.5), ...t.tint);
+    let d = '', ripple = '';
+    for (let i = 0; i < 3; i++) {
+      const x = int(rand() * 340 - 20), y = int(ground(x) + 12 + i * 12), w = int(90 + rand() * 120);
+      d += `M${x} ${y}q${int(w * 0.6)}-${int(10 + rand() * 9)} ${w} ${int(6 + rand() * 6)}q-${int(w * 0.5)}-6-${w}-${int(rand() * 4)}z`;
+    }
+    for (let i = 0; i < 14; i++) { const [x, y] = anywhere(); ripple += `M${x} ${y}q9-3 ${int(14 + rand() * 22)} 0`; }
+    return hill(0, face) + `<path fill="${shadow}" d="${d.replace(/--/g, '')}"/><path fill="none" stroke="${mix(face, t.light, 0.35)}" stroke-width="1.2" d="${ripple}"/>`;
+  }
+  if (kind === 'jungle') {
+    const leaf = x => mix(mix('#1f4a36', t.shadow, x), ...t.tint);
+    let back = '', front = '', frond = '';
+    for (let x = -10; x < 410; x += int(13 + rand() * 12)) {
+      const r = int(11 + rand() * 15), y = int(ground(Math.max(0, Math.min(400, x))) + 8 + rand() * 8);
+      back += `M${x - r} 300V${y}q0-${r} ${r}-${r}t${r} ${r}V300z`;
+      if (rand() < 0.55) front += `M${x - r} 300V${y + 20}q2-${r} ${r}-${r}t${r} ${r}V300z`;
+    }
+    for (let i = 0; i < 4; i++) { // tree ferns
+      const x = int(i < 2 ? 12 + rand() * 80 : 308 + rand() * 80), y = int(236 + rand() * 24);
+      for (const [a, b] of [[-24, -4], [-16, -14], [0, -18], [17, -13], [24, -2]]) frond += `M${x} ${y}q${int(a * 0.5)} ${b - 6} ${a} ${b + 8}q-${int(a * 0.5)}-8-${a}-${b + 8}z`;
+      frond += `M${x - 1} ${y}h3l2 50h-6z`;
+    }
+    return `<path fill="${leaf(0.25)}" d="${back}"/><path fill="${leaf(0.5)}" d="${front}"/><path fill="${leaf(0.45)}" d="${frond.replace(/--/g, '')}"/>`;
+  }
+  if (kind === 'lupins') {
+    s += hill(20, darker);
+    let stems = '', heads = '';
+    for (let i = 0; i < 90; i++) {
+      const [x, y] = anywhere(), h = int(8 + rand() * 12);
+      stems += `M${x} ${y}v-${h}`;
+      heads += `M${x} ${y - h - 6}l3 9h-6z`;
+    }
+    return s + `<path stroke="${bright}" stroke-width="1.2" d="${stems}"/><path fill="${mix(mix('#6a4f9a', t.shadow, 0.1), ...t.tint)}" d="${heads}"/>`;
+  }
 
   if (kind === 'moor' || kind === 'grass') {
     s += hill(22, darker);

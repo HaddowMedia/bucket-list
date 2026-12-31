@@ -1,41 +1,56 @@
-// Terrain -> poster. Everything here is deterministic: variety comes from a hash of the peak id.
-import { W, H, BASE_Y, NEARBY, BEHIND, camera, march } from './view.mjs';
+// Terrain -> poster. Deterministic: the only chance is a hash of the peak id.
+import { W, H, BASE_Y, camera, march } from './view.mjs';
 import { blur, despeckle, simplify, outlines, num, pathData } from './raster.mjs';
-import { PALETTES, DEFAULT_PALETTE, TIMES, mix, seeded, pick, sky, mistBands, groundChoices, foreground } from './scenery.mjs';
+import { TIMES, mix, seeded, sky, mistBands, foreground } from './scenery.mjs';
+import { scatter, props, handForm } from './features.mjs';
 
 const CREAM = '#f3ead7';
-const TIME_NAMES = ['dawn', 'sunrise', 'sunrise', 'morning', 'morning', 'morning', 'noon', 'noon', 'noon', 'golden', 'golden', 'dusk', 'dusk', 'evening', 'overcast', 'overcast', 'winter', 'winter', 'moonlit'];
+const HAZED = 64;
 
-export function paint(peak, terrain, view, pinned) {
-  // `variant` in peak-views.json deals a new sky and foreground if two posters come out too alike
-  const key = pinned.variant ? `${peak.id}:${pinned.variant}` : peak.id;
-  const rand = seeded(key);
-  const winterOk = peak.height > 700;
-  let time = pinned.time ?? pick(TIME_NAMES, rand);
-  if (time === 'winter' && !winterOk) time = 'morning';
-  const t = TIMES[time], pal = PALETTES[peak.region] ?? DEFAULT_PALETTE;
-  const skyKind = pinned.sky ?? pick(t.skies, rand);
-  const cam = camera(terrain, view);
+// Colours by setting. `ground` is a list of [up to this altitude, colour]; the last one has no limit.
+export const SETTINGS = {
+  temperate: { rock: '#77706c', ground: [[1e5, '#7d7a48']] },
+  rock: { rock: '#a8978a', ground: [[1e5, '#66704f']] },
+  alpine: { rock: '#62708a', ground: [[1e5, '#6d7a58']] },
+  volcano: { rock: '#6d5560', ground: [[1e5, '#8a6a58']] },
+  desert: { rock: '#b4714c', ground: [[1e5, '#c99a5c']] },
+  jungle: { rock: '#7b7570', ground: [[1e5, '#2f6247']] },
+  ice: { rock: '#4f5d77', ground: [[1e5, '#8c9aa8']] },
+  himalaya: { rock: '#5b6079', ground: [[1e5, '#8b7d72']] },
+};
+
+export function paint(peak, terrain, view) {
+  const key = view.variant ? `${peak.id}:${view.variant}` : peak.id;
+  const setting = SETTINGS[peak.setting];
+  const rock = view.rock ?? setting.rock, grounds = view.ground ?? setting.ground;
+  const time = view.time, t = TIMES[time];
+  const skyKind = view.sky ?? 'clear';
+  const hand = view.hand;
   const { summit } = terrain;
+  // the picture is framed on the true height when the summit is drawn by hand, else on the terrain's
+  const cam = camera(terrain, { ...view, height: hand ? peak.height : summit.h, foot: view.foot });
 
   const S = 2, w = W * S, h = H * S, N = w * h;
   const layer = new Uint8Array(N); // 0 sky, 1 near, 2 main, 3.. farther
   const depth = new Float32Array(N), east = new Float32Array(N), north = new Float32Array(N), alt = new Float32Array(N);
   const wet = new Uint8Array(N);
-  const bands = [cam.distance + BEHIND, cam.distance + 4200, cam.distance + 10000];
+  const nearby = cam.distance * (view.near ?? 0.6);
+  const back = cam.distance + Math.max(1300, cam.distance * (view.back ?? 0.18));
+  const bands = [back, back + Math.max(3000, cam.distance * 0.45), back + Math.max(9000, cam.distance * 1.1)];
   march(cam, w, S, (u, from, to, z, e, n, height) => {
-    const kind = z < cam.distance * NEARBY ? 1 : z < bands[0] ? 2 : z < bands[1] ? 3 : z < bands[2] ? 4 : 5;
+    const kind = z < nearby ? 1 : z < bands[0] ? 2 : z < bands[1] ? 3 : z < bands[2] ? 4 : 5;
     const water = cam.water(e, n) ? (z < cam.distance ? 1 : 2) : 0;
     for (let y = from; y < to; y++) {
       const i = y * w + u;
-      layer[i] = kind; depth[i] = z; east[i] = e; north[i] = n; alt[i] = height; wet[i] = water;
+      layer[i] = kind; depth[i] = z; east[i] = e; north[i] = n; alt[i] = height;
+      wet[i] = water;
     }
   });
 
   // Surface normals at a coarse scale (planes, not noise).
   const main = layer.map(k => (k === 2 ? 1 : 0));
   const nx = new Float32Array(N), ny = new Float32Array(N), nz = new Float32Array(N);
-  const span = 40;
+  const span = Math.max(40, cam.distance * 0.006);
   for (let i = 0; i < N; i++) {
     if (!main[i]) continue;
     const gx = (cam.height(east[i] + span, north[i]) - cam.height(east[i] - span, north[i])) / (2 * span) * 1.25;
@@ -45,9 +60,9 @@ export function paint(peak, terrain, view, pinned) {
   }
   const up = blur(nz, main, w, h, 4);
 
-  // Sun from one side of the camera; pick the side that splits the mountain best.
+  // Sun from one side of the camera: the side asked for, else the one that splits the mountain best.
   let lit = new Float32Array(N), best = Infinity;
-  for (const side of [-1, 1]) {
+  for (const side of view.sun ? [view.sun] : [-1, 1]) {
     const az = (cam.bearing + side * 72) * Math.PI / 180, el = t.sunUp * Math.PI / 180;
     const sun = [Math.sin(az) * Math.cos(el), Math.cos(az) * Math.cos(el), Math.sin(el)];
     const raw = new Float32Array(N);
@@ -67,40 +82,48 @@ export function paint(peak, terrain, view, pinned) {
   middle.sort((a, b) => a - b);
   const half = middle[middle.length >> 1] ?? 0.4; // gentle hills still get a lit and a shaded side
 
-  // Classes: rock deep/shade/lit = 1,2,3; turf shade/lit = 4,5; snow shade/lit = 6,7.
-  const snowy = peak.nation === 'Scotland' && peak.height > 900 && !pinned.noSnow;
-  const snowLine = Math.max(880, summit.h - 150) - (time === 'winter' ? 60 : 0);
-  const crag = summit.h - cam.relief * 0.5;
+  // Materials: 0 rock, 1 snow, 2+ ground bands. Class = 1 + material*3 + tone (deep, shade, lit).
+  const snowLine = view.snow ?? Infinity;
+  const steep = view.steep ?? 37;
+  const rockAbove = view.rockAbove ?? Infinity;
   const cls = new Uint8Array(N);
   for (let i = 0; i < N; i++) {
     if (!main[i] || wet[i]) continue;
     const slope = Math.acos(Math.min(1, up[i])) * 180 / Math.PI;
     const l = light[i];
+    const e = east[i], n = north[i];
+    // long, soft wander so that the snow edge and vegetation bands are not ruled lines
+    const wander = cam.relief * 0.035 * (Math.sin(e / 310 + 2 * Math.sin(n / 470)) + Math.sin((e - n) / 190) * 0.5);
     let hollow = 0;
-    if (snowy && alt[i] > snowLine - 120) {
-      const e = east[i], n = north[i];
-      const around = (cam.height(e + 70, n) + cam.height(e - 70, n) + cam.height(e, n + 70) + cam.height(e, n - 70)) / 4;
-      hollow = Math.max(-60, Math.min(90, (around - alt[i]) * 9));
+    if (alt[i] > snowLine - cam.relief * 0.15) {
+      const r = span * 2;
+      const around = (cam.height(e + r, n) + cam.height(e - r, n) + cam.height(e, n + r) + cam.height(e, n - r)) / 4;
+      hollow = Math.max(-0.06, Math.min(0.1, (around - alt[i]) / r)) * cam.relief * 0.9;
     }
-    if (snowy && alt[i] + hollow > snowLine && slope < 48) cls[i] = l > 0.36 ? 7 : 6;
-    else if (slope > 37 || (alt[i] > crag && slope > 29)) cls[i] = l > half + 0.08 ? 3 : l > half - 0.24 ? 2 : 1;
-    else cls[i] = l > half ? 5 : 4;
+    let material;
+    if (alt[i] + wander + hollow > snowLine && slope < (view.snowSlope ?? 48)) material = 1;
+    else if (slope > steep || alt[i] + wander > rockAbove) material = 0;
+    else material = 2 + grounds.findIndex(([limit]) => alt[i] + wander * 1.6 <= limit);
+    const tone = l > half + 0.04 ? 2 : l > half - 0.24 || material > 1 ? 1 : 0;
+    cls[i] = 1 + material * 3 + tone;
   }
-  despeckle(cls, w, h, 420);
-  for (let i = 0; i < N; i++) if (cls[i] && depth[i] > cam.distance + 550) cls[i] += 7;
+  despeckle(cls, w, h, view.speck ?? 380);
+  for (let i = 0; i < N; i++) if (cls[i] && depth[i] > cam.distance + Math.max(550, cam.distance * 0.08)) cls[i] += HAZED;
 
   const tint = c => mix(c, ...t.tint);
-  const colours = [
-    null,
-    tint(mix(pal.rock, t.shadow, 0.66)),
-    tint(mix(pal.rock, t.shadow, 0.36)),
-    tint(mix(pal.rock, t.light, 0.4)),
-    tint(mix(pal.turf, t.shadow, 0.34)),
-    tint(mix(pal.turf, t.light, 0.24)),
-    tint(mix('#c3cfdc', t.shadow, 0.18)),
-    tint(mix('#fbf7ea', t.light, 0.2)),
+  const haze = tint(t.haze);
+  const tones = base => [tint(mix(base, t.shadow, 0.64)), tint(mix(base, t.shadow, 0.36)), tint(mix(base, t.light, 0.34))];
+  const snow = view.snowColour ?? '#f4f3ee';
+  const palette = [
+    tones(rock),
+    [tint(mix('#8fa3c0', t.shadow, 0.28)), tint(mix('#c3cfdc', t.shadow, 0.12)), tint(mix(snow, t.light, 0.3))],
+    ...grounds.map(([, c]) => [tint(mix(c, t.shadow, 0.5)), tint(mix(c, t.shadow, 0.3)), tint(mix(c, t.light, 0.22))]),
   ];
-  for (let c = 1; c <= 7; c++) colours.push(mix(colours[c], tint(t.haze), 0.38));
+  const colourOf = c => {
+    const i = (c - 1) % HAZED;
+    const base = palette[Math.floor(i / 3)][i % 3];
+    return c > HAZED ? mix(base, haze, view.haze ?? 0.34) : base;
+  };
 
   const profile = test => {
     const pts = [];
@@ -133,9 +156,9 @@ export function paint(peak, terrain, view, pinned) {
   for (let i = 250 * S * w; i < N; i++) if (wet[i]) wetLow++;
   const water = tol => {
     let svg = '';
-    for (const [kind, haze] of [[2, 0.45], [1, 0]]) {
-      const base = mix(mix(t.sky[1], t.sky[0], 0.6), t.shadow, 0.12);
-      svg += patches((x, y) => wet[y * w + x] === kind, tint(mix(base, t.haze, haze)), tol * 1.4);
+    const base = view.waterColour ?? mix(mix(t.sky[1], t.sky[0], 0.6), t.shadow, 0.12);
+    for (const [kind, far] of [[2, 0.45], [1, 0]]) {
+      svg += patches((x, y) => wet[y * w + x] === kind, mix(tint(base), haze, far), tol * 1.4);
     }
     if (!svg) return '';
     const glints = seeded(`${key}:glint`);
@@ -148,80 +171,104 @@ export function paint(peak, terrain, view, pinned) {
     return svg + (d ? `<path stroke="${t.sky[3]}" opacity=".75" d="${d}"/>` : '');
   };
 
-  // Where the viewer stands decides what can believably grow at their feet.
-  const [pe, pn] = cam.pos;
-  const ground = {
-    elevation: cam.height(pe, pn), region: peak.region,
-    slope: Math.atan(Math.hypot(cam.height(pe + 150, pn) - cam.height(pe - 150, pn), cam.height(pe, pn + 150) - cam.height(pe, pn - 150)) / 300) * 180 / Math.PI,
-  };
-  const fore = pinned.foreground ?? pick(groundChoices(ground), seeded(`${key}:ground`));
-  const mist = skyKind === 'mist';
-  const veil = seeded(`${key}:veil`);
+  const nearGround = tint(mix(view.nearColour ?? grounds[0][1], t.shadow, 0.46));
+  const scene = { cam, t, tint, mix, w, h, S, layer, wet, alt, east, north, depth, haze, palette, nearGround, seeded: name => seeded(`${key}:${name}`), peak, view };
 
   const draw = tol => {
-    let svg = sky(time, skyKind, seeded(`${key}:sky`), cam);
-    const distant = mix(pal.rock, t.shadow, 0.3);
-    svg += silhouette(5, tint(mix(t.haze, distant, 0.14)), tol);
-    svg += silhouette(4, tint(mix(t.haze, distant, 0.34)), tol);
-    svg += silhouette(3, tint(mix(t.haze, distant, 0.58)), tol);
-    if (mist) svg += mistBands(time, seeded(`${key}:mist`), cam.summitY, BASE_Y);
+    let svg = sky(time, skyKind, seeded(`${key}:sky`), cam, view);
+    svg += props(scene, view.behind);
+    const distant = mix(rock, t.shadow, 0.3);
+    const farSnow = view.farSnow ? 0.55 : 0;
+    const far = (amount) => tint(mix(mix(t.haze, distant, amount), '#eef2f6', farSnow * amount));
+    svg += silhouette(5, far(0.14), tol);
+    svg += silhouette(4, far(0.34), tol);
+    svg += silhouette(3, far(0.58), tol);
+    if (skyKind === 'mist') svg += mistBands(time, seeded(`${key}:mist`), cam.summitY, BASE_Y);
 
-    svg += silhouette(2, colours[4], tol * 0.7);
-    for (const c of [12, 9, 10, 8, 13, 14, 11, 5, 2, 3, 1, 6, 7]) {
-      svg += patches((x, y) => cls[y * w + x] === c, colours[c], tol * S * 3, ` stroke="${colours[c]}" stroke-width=".7" stroke-linejoin="round"`);
+    svg += silhouette(2, palette[2][1], tol * 0.7);
+    const present = [...new Set(cls)].filter(Boolean);
+    // hazed planes first, then ground under rock under snow
+    const rank = c => (c > HAZED ? 0 : 1000) + [2, 3, 1][Math.min(2, Math.floor(((c - 1) % HAZED) / 3))] * 100 + (c - 1) % 3;
+    for (const c of present.sort((a, b) => rank(a) - rank(b))) {
+      svg += patches((x, y) => cls[y * w + x] === c, colourOf(c), tol * S * (view.facet ?? 3), ` stroke="${colourOf(c)}" stroke-width=".7" stroke-linejoin="round"`);
     }
-    svg += gullyPaths(cam, cls, layer, depth, east, north, w, h, mix(colours[1], t.shadow, 0.3), seeded(`${key}:gully`));
-    if (pinned.strata ?? peak.region === 'northwest-highlands') svg += strataPaths(summit, cls, alt, w, h, mix(colours[1], t.shadow, 0.2), colours[3], tol);
-    svg += ridgeInk(layer, depth, w, h, mix(colours[1], t.shadow, 0.4), tol);
-    if (pinned.blade) svg += blade(cam, pinned.blade, colours[1], colours[3]);
+    svg += gullyPaths(cam, cls, layer, depth, east, north, w, h, mix(palette[0][0], t.shadow, 0.3), seeded(`${key}:gully`), view.gullies ?? 10);
+    if (view.strata) svg += strataPaths(cam, cls, alt, w, h, mix(palette[0][0], t.shadow, 0.2), palette[0][2], tol, view.strata);
+    svg += ridgeInk(cam, layer, depth, w, h, mix(palette[0][0], t.shadow, 0.4), tol);
+    if (hand) svg += handForm(scene, hand);
 
     if (layer.includes(1)) {
       const pts = simplify(profile(k => k === 1), tol * S);
-      svg += `<path fill="${tint(mix(pal.turf, t.shadow, 0.48))}" d="${pathData([...pts, [w, h], [0, h]], S)}"/>`;
+      svg += `<path fill="${nearGround}" d="${pathData([...pts, [w, h], [0, h]], S)}"/>`;
     }
     svg += water(tol);
-    // A veil of valley air over the foot of the view.
-    const vy = Math.round(214 + veil() * 22);
-    svg += `<path fill="${t.haze}" opacity=".13" d="M0 ${vy}Q100 ${vy - 12} 210 ${vy + 2}T400 ${vy - 5}V300H0z"/>`;
-    svg += foreground(fore, pal, time, seeded(`${key}:fore`), wetLow > 500);
+    svg += scatter(scene, view.cover);
+    svg += props(scene, view.props);
+    if (view.veil !== 0) {
+      const vy = 226;
+      svg += `<path fill="${haze}" opacity="${view.veil ?? 0.12}" d="M0 ${vy}Q100 ${vy - 12} 210 ${vy + 2}T400 ${vy - 5}V300H0z"/>`;
+    }
+    svg += foreground(view.fore, { rock, turf: view.nearColour ?? grounds[0][1] }, time, seeded(`${key}:fore`), wetLow > 500 || view.low);
+    svg += props(scene, view.front);
     svg += `<path fill="none" stroke="${CREAM}" stroke-width="14" d="M0 0H400V300H0z"/><path fill="none" stroke="#22303a" stroke-width=".8" d="M7 7H393V293H7z"/>`;
     return svg;
   };
 
   let tol = 0.9, svg = draw(tol);
-  while (svg.length > 23500 && tol < 7) svg = draw(tol *= 1.25);
-
-  // Which parts of the frame are sky, far hill, water, or a lit or shaded face: a 16x10 picture of the composition.
-  const TONE = [0, 3, 5, 8, 5, 8, 7, 9, 3, 5, 8, 5, 8, 7, 9];
-  let form = '';
-  for (let gy = 0; gy < 10; gy++) for (let gx = 0; gx < 16; gx++) {
-    const i = Math.round((70 + gy * 18) * S) * w + Math.round((12 + gx * 25) * S);
-    form += wet[i] ? 'w' : layer[i] === 0 ? '0' : layer[i] === 2 ? TONE[cls[i]] : layer[i] === 1 ? '1' : '2';
-  }
+  while (svg.length > 29000 && tol < 8) svg = draw(tol *= 1.25);
 
   // The outlines travel with the picture so that tools/check-unique.mjs can compare them.
+  // Rows are read off the finished drawing, so hand-drawn summits count too.
+  const faces = hand ? handForm(scene, hand, true) : [];
+  const handTop = x => faces.reduce((top, pts) => {
+    for (let k = 0; k < pts.length; k++) {
+      const [x0, y0] = pts[k], [x1, y1] = pts[(k + 1) % pts.length];
+      if (x0 !== x1 && (x - x0) * (x - x1) <= 0) top = Math.min(top, y0 + (y1 - y0) * (x - x0) / (x1 - x0));
+    }
+    return top;
+  }, H);
   const sample = test => {
     const pts = profile(test);
-    return Array.from({ length: 48 }, (_, i) => Math.round(pts[1 + Math.floor((i + 0.5) * w / 48)][1] / S)).join(' ');
+    return Array.from({ length: 48 }, (_, i) => {
+      const u = Math.floor((i + 0.5) * w / 48);
+      return Math.round(Math.min(pts[1 + u][1] / S, handTop(u / S)));
+    }).join(' ');
   };
-  const data = `data-peak="${sample(k => k === 1 || k === 2)}" data-land="${sample(k => k > 0)}" data-form="${form}" data-look="${time} ${skyKind} ${fore}" data-view="${view.bearing} ${view.distance}"`;
+  const inside = (pts, x, y) => {
+    let odd = false;
+    for (let k = 0, j = pts.length - 1; k < pts.length; j = k++) {
+      const [xi, yi] = pts[k], [xj, yj] = pts[j];
+      if (yi > y !== yj > y && x < xi + (xj - xi) * (y - yi) / (yj - yi)) odd = !odd;
+    }
+    return odd;
+  };
+  // Which parts of the frame are sky, far hill, water, or a lit or shaded face: a 16x10 picture of the composition.
+  let form = '';
+  for (let gy = 0; gy < 10; gy++) for (let gx = 0; gx < 16; gx++) {
+    const x = 12 + gx * 25, y = 70 + gy * 18;
+    const i = y * S * w + x * S;
+    const tone = cls[i] ? [3, 5, 8][((cls[i] - 1) % HAZED) % 3] + (Math.floor(((cls[i] - 1) % HAZED) / 3) === 1 ? 1 : 0) : 5;
+    form += faces.some(f => inside(f, x, y)) ? '6' : wet[i] ? 'w' : layer[i] === 0 ? '0' : layer[i] === 2 ? tone : layer[i] === 1 ? '1' : '2';
+  }
+  const data = `data-peak="${sample(k => k === 1 || k === 2)}" data-land="${sample(k => k > 0)}" data-form="${form}" data-look="${time} ${skyKind} ${view.fore}" data-view="${view.bearing} ${view.km}"`;
   return {
     svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" ${data}>${svg}</svg>\n`,
-    info: { time, sky: skyKind, foreground: fore, water: wet.includes(1) || wet.includes(2) },
+    info: { time, sky: skyKind, eye: cam.eye, water: wet.includes(1) || wet.includes(2) },
   };
 }
 
 // ---------- texture ----------
 
 /** The fine dark lines where one part of the mountain stands in front of another. */
-function ridgeInk(layer, depth, w, h, colour, tol) {
+function ridgeInk(cam, layer, depth, w, h, colour, tol) {
   const chains = [];
   let open = [];
+  const jump = Math.max(110, cam.distance * 0.035);
   for (let u = 0; u < w; u += 3) {
     const found = [];
     for (let y = 1; y < h; y++) {
       const i = y * w + u;
-      if (layer[i] === 2 && layer[i - w] === 2 && depth[i - w] - depth[i] > 110) found.push(y);
+      if (layer[i] === 2 && layer[i - w] === 2 && depth[i - w] - depth[i] > jump) found.push(y);
     }
     const nextOpen = [];
     for (const y of found) {
@@ -234,43 +281,40 @@ function ridgeInk(layer, depth, w, h, colour, tol) {
     open = nextOpen;
   }
   const ink = chains.filter(c => c.length > 6).map(c => pathData(simplify(c, tol * 2.6), 2, false)).join('');
-  return ink ? `<path fill="none" stroke="${colour}" stroke-width="1.1" opacity=".6" stroke-linejoin="round" stroke-linecap="round" d="${ink}"/>` : '';
+  return ink ? `<path fill="none" stroke="${colour}" stroke-width="1.1" opacity=".55" stroke-linejoin="round" stroke-linecap="round" d="${ink}"/>` : '';
 }
 
-const isRock = c => c >= 1 && c <= 3;
+const isRock = c => c % HAZED >= 1 && c % HAZED <= 3;
 
-/**
- * Water runs where the hill is cut: trace downhill from the deepest hollows and draw each as a tapering
- * sliver. On gentle hills, where there are no crags, this picks out the real cloughs and stream heads.
- */
-function gullyPaths(cam, cls, layer, depth, east, north, w, h, colour, rand) {
-  const gentle = cam.relief < 450;
+/** Gullies: trace downhill from the deepest hollows on the crags and draw each as a tapering sliver. */
+function gullyPaths(cam, cls, layer, depth, east, north, w, h, colour, rand, most) {
+  if (!most) return '';
+  const unit = Math.max(1, cam.distance / 3000);
   const seeds = [];
   for (let y = 6; y < h; y += 7) for (let x = 6 + (y % 14); x < w; x += 9) {
     const i = y * w + x;
-    if (!(isRock(cls[i]) || (gentle && (cls[i] === 4 || cls[i] === 5)))) continue;
-    const e = east[i], n = north[i], r = 60;
+    if (!isRock(cls[i])) continue;
+    const e = east[i], n = north[i], r = 60 * unit;
     const bend = (cam.height(e + r, n) + cam.height(e - r, n) + cam.height(e, n + r) + cam.height(e, n - r)) / 4 - cam.height(e, n);
-    if (bend > (gentle ? 1.2 : 3)) seeds.push({ e, n, score: bend + rand() * 2 });
+    if (bend > 3 * unit) seeds.push({ e, n, score: bend + rand() * 2 });
   }
   seeds.sort((a, b) => b.score - a.score);
   const used = [];
   let d = '';
   for (const seed of seeds) {
-    if (used.length >= 13) break;
+    if (used.length >= most) break;
     let { e, n } = seed;
     const line = [];
     for (let step = 0; step < 18; step++) {
-      const gx = cam.height(e + 30, n) - cam.height(e - 30, n), gy = cam.height(e, n + 30) - cam.height(e, n - 30);
+      const r = 30 * unit;
+      const gx = cam.height(e + r, n) - cam.height(e - r, n), gy = cam.height(e, n + r) - cam.height(e, n - r);
       const g = Math.hypot(gx, gy);
-      if (g < (gentle ? 6 : 24)) break; // the ground eases: the gully has run out
-      const de = e - cam.pos[0], dn = n - cam.pos[1];
-      const z = de * cam.fwd[0] + dn * cam.fwd[1];
-      const sx = (cam.cx + cam.fx * (de * cam.right[0] + dn * cam.right[1]) / z) * 2, sy = cam.y(cam.height(e, n), z) * 2;
-      const px = Math.round(sx), py = Math.round(sy) + 1;
-      if (px < 0 || px >= w || py < 0 || py >= h || layer[py * w + px] !== 2 || Math.abs(depth[py * w + px] - z) > 100) break;
-      line.push([sx, sy]);
-      e -= gx / g * 24; n -= gy / g * 24;
+      if (g < 24 * unit) break; // the ground eases: the gully has run out
+      const p = cam.project(e, n);
+      const px = Math.round(p.x * 2), py = Math.round(p.y * 2) + 1;
+      if (px < 0 || px >= w || py < 0 || py >= h || layer[py * w + px] !== 2 || Math.abs(depth[py * w + px] - p.z) > 100 * unit) break;
+      line.push([p.x * 2, p.y * 2]);
+      e -= gx / g * 24 * unit; n -= gy / g * 24 * unit;
     }
     if (line.length < 5) continue;
     const [x0, y0] = line[0];
@@ -281,20 +325,20 @@ function gullyPaths(cam, cls, layer, depth, east, north, w, h, colour, rand) {
     const back = pts.slice(1, -1).reverse().map(([x, y], k, all) => [x + thick * Math.sin((k + 1) / (all.length + 1) * Math.PI), y]);
     if (back.length) d += pathData([...pts, ...back], 2);
   }
-  return d ? `<path fill="${colour}" opacity=".4" d="${d}"/>` : '';
+  return d ? `<path fill="${colour}" opacity=".38" d="${d}"/>` : '';
 }
 
-/** Torridonian sandstone lies in level beds; draw them as broken terraces across the crags. */
-function strataPaths(summit, cls, alt, w, h, dark, pale, tol) {
+/** Level rock beds drawn as broken terraces across the crags, only for peaks that really have them. */
+function strataPaths(cam, cls, alt, w, h, dark, pale, tol, { step = 64, depth = 420 }) {
   let shade = '', edge = '';
-  for (let level = summit.h - 45; level > summit.h - 420; level -= 64) {
+  for (let lvl = cam.top - step * 0.7; lvl > cam.top - depth; lvl -= step) {
     const chains = [];
     let chain = null;
     for (let x = 0; x < w; x += 4) {
       let found = -1;
       for (let y = 1; y < h; y++) {
         const i = y * w + x;
-        if (isRock(cls[i]) && isRock(cls[i - w]) && alt[i - w] >= level && alt[i] < level) { found = y; break; }
+        if (isRock(cls[i]) && isRock(cls[i - w]) && alt[i - w] >= lvl && alt[i] < lvl) { found = y; break; }
       }
       const broken = found < 0 || (chain && Math.abs(found - chain[chain.length - 1][1]) > 9);
       if (broken) { chain = null; if (found < 0) continue; }
@@ -312,20 +356,4 @@ function strataPaths(summit, cls, alt, w, h, dark, pale, tol) {
     }
   }
   return shade ? `<path fill="none" stroke="${dark}" stroke-width="1.5" opacity=".6" d="${shade}"/><path fill="none" stroke="${pale}" stroke-width=".8" opacity=".55" d="${edge}"/>` : '';
-}
-
-/**
- * A rock fin too thin for 20 m elevation cells (the Inaccessible Pinnacle). Drawn at the peak's coordinates
- * from approximate real dimensions: steep short end to the west, long sharp crest falling to the east.
- */
-function blade(cam, { length, height }, dark, pale) {
-  const e = -cam.pos[0], n = -cam.pos[1];
-  const z = e * cam.fwd[0] + n * cam.fwd[1];
-  const x = cam.cx + cam.fx * (e * cam.right[0] + n * cam.right[1]) / z;
-  const foot = cam.y(cam.height(0, 0), z) + 3;
-  const l = length * cam.fx / z, t = height * cam.fy / z;
-  const face = cam.right[0] >= 0 ? 1 : -1;
-  const at = pts => pts.map(([px, py]) => `${num(x + face * px * l)} ${num(foot - py * t)}`).join(' ');
-  return `<path fill="${dark}" d="M${at([[-0.42, -0.1], [-0.3, 0.55], [-0.27, 0.92], [-0.16, 1], [0.02, 0.84], [0.12, 0.8], [0.62, -0.15]])}z"/>`
-    + `<path fill="${pale}" d="M${at([[-0.16, 1], [0.02, 0.84], [0.12, 0.8], [0.62, -0.15], [0.25, -0.1], [0.02, 0.6]])}z"/>`;
 }

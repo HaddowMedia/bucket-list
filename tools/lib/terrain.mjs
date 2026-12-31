@@ -11,8 +11,16 @@ const CACHE = join(ROOT, '.cache', 'terrarium');
 const BASE = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium';
 const run = promisify(execFile);
 
-export const NEAR = { z: 12, radius: 6500, spike: 40 };   // about 20 m per pixel
-export const FAR = { z: 10, radius: 28000, spike: 60 };   // about 80 m per pixel
+// Needles and pits wider than this many metres above (below) their neighbours are data faults.
+const SPIKE = { 9: 90, 10: 60, 11: 50, 12: 40, 13: 30 };
+export const level = (z, radius) => ({ z, radius, spike: SPIKE[z] });
+/** The tiles the validator compares each summit with. */
+export const CHECK = level(12, 3500);
+/** Tiles needed to draw a view from `distance` metres: fine around the mountain, coarse out to the horizon. */
+export function levelsFor(distance) {
+  const z = distance < 9000 ? 12 : distance < 22000 ? 11 : 10;
+  return { near: level(z, Math.max(3500, distance + 2500)), far: level(z - 3, Math.max(30000, distance * 2.2)) };
+}
 
 const M_PER_DEG = 111320;
 const worldX = (lon, z) => (lon + 180) / 360 * 256 * 2 ** z;
@@ -38,7 +46,7 @@ export function tilesFor(peak, level) {
 const tilePath = t => join(CACHE, String(t.z), String(t.x), `${t.y}.png`);
 export const hasTiles = (peak, level) => tilesFor(peak, level).every(t => existsSync(tilePath(t)));
 
-export async function fetchTiles(peak, levels = [NEAR, FAR]) {
+export async function fetchTiles(peak, levels) {
   const missing = levels.flatMap(l => tilesFor(peak, l)).filter(t => !existsSync(tilePath(t)));
   let next = 0;
   await Promise.all(Array.from({ length: 8 }, async () => {
