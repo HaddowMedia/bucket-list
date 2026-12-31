@@ -19,5 +19,8 @@
 - **Birth stays in the UK** (owner's original idea).
 - **Real prices** make money the main tension: £40 to £48,000.
 
+- **Big climbs cost years of leave** (default): a trace showed one climb every single year, 47 a life. Now 1-4 years pass after each.
+- **Pictures:** 18 of 60 are drawn by hand where terrain data is too coarse; not checked against photographs.
+
 ## Open for the owner (default in use)
 Number of peaks: 60. Era: modern. Mountain death: yes, rare. Next chapter: undecided. Monetisation: none. Name: *Bucket List*.

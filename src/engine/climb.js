@@ -3,7 +3,7 @@ import { CONFIG } from './config.js';
 import { addExperience, addFitness } from './body.js';
 import { applyEffects, drawCard } from './cards.js';
 import { forecast, yearsUntil } from './forecast.js';
-import { weeklyTakeHome } from './money.js';
+import { isRetired, weeklyTakeHome } from './money.js';
 import { GameError, assertHub, clamp, clone, find, hubBlocker, pounds } from './util.js';
 import { randInt, random } from './rng.js';
 
@@ -53,11 +53,12 @@ export function quote(data, s, peakId, options, years) {
   if (notNow) blockers.push(notNow);
   if (s.ticked.includes(peakId)) blockers.push('Already ticked. The list does not take seconds.');
 
-  const timeNow = s.trips < c.tripsPerYear && unpaidWeeks <= c.maxUnpaidWeeks - s.unpaidUsed;
+  const timeNow = s.trips === 0 && unpaidWeeks <= c.maxUnpaidWeeks - s.unpaidUsed;
   const affordable = timeNow && s.cash >= cost;
   return {
     cost, price: peak.price, unpaid, guideFee, weeks: peak.weeks, odds, word: oddsWord(odds), blockers, affordable,
-    yearsToAfford: affordable ? 0 : yearsUntil(years ?? forecast(data, s), peak, guideFee),
+    yearsToAfford: affordable ? 0 : yearsUntil(years ?? forecast(data, s), peak, guideFee, s.trips),
+    restYears: s.trips,
     suggestedKit: kit,
     kitCost: s.kit < kit ? CONFIG.kit.prices[kit] : 0,
     guideIncluded: peak.grade >= c.guideIncludedFrom,
@@ -71,14 +72,13 @@ export function start(data, state, peakId, options) {
   const q = quote(data, s, peakId, options);
   if (q.blockers.length) throw new GameError(q.blockers[0]);
   if (!q.affordable) {
-    if (s.trips >= CONFIG.climb.tripsPerYear) throw new GameError('One expedition a year. This year has had its turn.');
+    if (s.trips > 0) throw new GameError(`Nobody will give you more leave for ${s.trips === 1 ? 'a year' : `${s.trips} years`}.`);
     throw new GameError(s.cash < q.cost ? `It costs ${pounds(q.cost)}. You do not have it.` : 'No more time off this year.');
   }
   const peak = find(data.mountains, peakId, 'mountain');
   s.cash -= q.cost;
   s.unpaidUsed += Math.max(0, peak.weeks - s.weeks);
   s.weeks = Math.max(0, s.weeks - peak.weeks);
-  s.trips += 1;
   s.phase = 'climb';
   s.lastClimb = null;
   s.lastResult = null;
@@ -167,6 +167,8 @@ function finish(s, peak, outcome, text) {
   addExperience(s, peak.grade * (summit ? b.summitExperiencePerGrade : b.failExperiencePerGrade));
   addFitness(s, peak.grade * b.climbFitnessPerGrade);
   if (outcome === 'injured') addFitness(s, -randInt(s, ...CONFIG.outcome.injuryFitnessLoss));
+  const c = CONFIG.climb;
+  s.trips = isRetired(s.age) ? c.restRetired : summit ? c.restYears[peak.grade] : c.restAfterFailure;
   s.climb = null;
   if (outcome === 'dead') {
     s.phase = 'dead';

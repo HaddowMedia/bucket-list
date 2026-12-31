@@ -1,58 +1,52 @@
-// Event cards on the mountain, and how it ended.
-import { CONFIG } from '../engine/index.js';
-import { html, money, plural, picture, oddsBadge, stamp, SEASONS } from './dom.js';
+// The climb: the picture, the route up it, the odds and the card in hand.
+import { html, picture, oddsBadge } from './dom.js';
 
-export function climb({ data, s }) {
-  const c = s.climb;
-  const peak = data.mountains.find((m) => m.id === c.peakId);
-  const n = c.used.length;
-  const total = n + c.cardsLeft;
-  return html`<main class="climb season-${c.options.season}">
-    <div class="hero">${picture(peak.id, peak.name, { eager: true })}</div>
-    <header class="climbhead">
-      <h1 tabindex="-1">${peak.name}</h1>
-      <p>${SEASONS[c.options.season]} · ${c.options.route} route${c.options.guide ? ' · with a guide' : ''}</p>
-    </header>
-    <div class="progress">
-      <span>${Array.from({ length: total }, (_, i) => html`<i class="${i < n ? 'on' : ''}"></i>`)} Moment ${n} of ${total}</span>
-      <span aria-live="polite">Chances ${oddsBadge(c.word)}</span>
-    </div>
-    ${s.lastResult ? html`<p class="result" role="status">${s.lastResult}</p>` : ''}
-    <section class="card">
-      <p class="cardtext">${c.card.text}</p>
-      <div class="choices">${c.card.choices.map((ch, i) => html`
-        <button class="btn choice ${ch.turnBack ? 'turnback' : ''}" data-act="card" data-arg="${i}">
-          <span>${ch.label}</span>
-          ${ch.turnBack ? html`<small>Safe. No tick.</small>` : ch.effects?.cash < 0 ? html`<small>${money(-ch.effects.cash)}</small>` : ''}
-        </button>`)}</div>
-    </section>
-  </main>`;
+export const ROUTE_POINTS = 5;
+
+// A wandering line from the valley to the summit, in the picture's own 400x300 units.
+export function route([sx, sy]) {
+  const start = [sx > 200 ? sx - 110 : sx + 110, 288];
+  return Array.from({ length: ROUTE_POINTS }, (_, i) => {
+    const t = i / (ROUTE_POINTS - 1);
+    const bend = i === 0 || i === ROUTE_POINTS - 1 ? 0 : (i % 2 ? 22 : -18) * (1 - t / 2);
+    return [start[0] + (sx - start[0]) * t + bend, start[1] + (sy - start[1]) * (t ** .8)];
+  });
 }
 
-const HEADINGS = {
-  summit: ['TICKED', 'Summit'],
-  'turned-back': ['TURNED BACK', 'Not today'],
-  injured: ['INJURED', 'Carried out, in a sense'],
-  dead: ['LOST', 'You did not come down'],
-};
+export function along(points, f) {
+  const x = Math.max(0, Math.min(1, f)) * (points.length - 1);
+  const i = Math.min(points.length - 2, Math.floor(x));
+  return [0, 1].map((k) => points[i][k] + (points[i + 1][k] - points[i][k]) * (x - i));
+}
 
-export function outcome({ data, s }) {
-  const r = s.lastClimb;
-  const peak = data.mountains.find((m) => m.id === r.peakId);
-  const [label, heading] = HEADINGS[r.outcome] ?? HEADINGS['turned-back'];
-  return html`<main class="outcome ${r.outcome}">
-    <div class="hero">${picture(peak.id, peak.name, { eager: true })}${stamp(label, `slam ${r.outcome}`)}</div>
-    <h1 tabindex="-1">${heading}</h1>
-    <p class="peakname">${peak.name} · ${peak.height} m</p>
-    ${s.lastResult ? html`<p class="result">${s.lastResult}</p>` : ''}
-    <p class="lead">${r.text}</p>
-    ${r.outcome === 'dead' ? '' : html`<dl class="stats">
-      <div><dt>Ticks</dt><dd>${s.ticked.length}<small>/${data.mountains.length}</small></dd></div>
-      <div><dt>Weeks left</dt><dd>${s.weeks}</dd></div>
-      <div><dt>Fitness</dt><dd>${Math.round(s.fitness)}</dd></div>
-    </dl>`}
-    ${r.outcome === 'injured' ? html`<p class="note warn">No more free weeks this year.</p>` : ''}
-    ${r.outcome === 'summit' && s.ticked.length === 1 ? html`<p class="note">Your first tick. ${plural(data.mountains.length - 1, 'mountain')} to go.</p>` : ''}
-    <div class="actions dock"><button class="btn primary" data-act="close-outcome">${r.outcome === 'dead' ? 'Read the obituary' : 'Back to the year'}</button></div>
+// `shown` is what is on screen before it moves: where the climber was and what the odds were.
+export function climb({ data, s, scene, shown }) {
+  const c = scene?.climb ?? s.climb;
+  const peak = data.mountains.find((m) => m.id === c.peakId);
+  const points = route(shown.summit);
+  const [x, y] = along(points, shown.at);
+  const [sx, sy] = points[points.length - 1];
+  return html`<main class="climb ${scene ? 'breath' : ''}">
+    <div class="mountain">
+      ${picture(peak.id, peak.name, { eager: true })}
+      <svg viewBox="0 0 400 300" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <polyline points="${points.map((p) => p.join(',')).join(' ')}"/>
+        <path class="flag" d="M${sx} ${sy}v-20l15 5-15 6"/>
+        <g id="climber" style="transform:translate(${x}px,${y}px)"><circle r="9"/><circle class="head" r="3.5"/></g>
+      </svg>
+      <h1 tabindex="-1">${peak.name}</h1>
+    </div>
+    <div class="meter">
+      <span>Chances</span>${oddsBadge(c.word)}
+      <i><b id="odds" style="transform:scaleX(${shown.odds / 100})"></b></i>
+      ${shown.change ? html`<em class="${shown.change > 0 ? 'up' : 'down'}">${shown.change > 0 ? '▲ better' : '▼ worse'}</em>` : ''}
+    </div>
+    ${s.lastResult ? html`<p class="result" role="status">${s.lastResult}</p>` : ''}
+    ${scene ? html`<p class="wait" role="status">Holding your breath<span>.</span><span>.</span><span>.</span></p>` : html`
+      <article class="card">
+        <p class="cardtext">${c.card.text}</p>
+        <div class="choices">${c.card.choices.map((choice, i) => html`
+          <button class="btn choice ${choice.turnBack ? 'turnback' : ''}" data-act="card" data-arg="${i}">${choice.label}</button>`)}</div>
+      </article>`}
   </main>`;
 }

@@ -8,7 +8,7 @@ export const CONFIG = {
     deathBase: 0.001,
     deathGrowth: 1.105,
     certainDeathAge: 100,
-    eventChance: 0.3,
+    eventChance: 0.22,
     eventGap: 2, // never two years running
     retireAge: 67,
     maxYearsPerPass: 10,
@@ -18,15 +18,15 @@ export const CONFIG = {
     taxRate: 0.25,
     taxFreeUpTo: 12000,
     firstJobMargin: 1000,
-    livingCosts: 9000,
+    livingCosts: 8000,
     creepFrom: 21000, // take-home above this is partly absorbed by a nicer life
     creepShare: 0.7,
     midlife: { from: 30, to: 60, extra: 2500 },
     spillFrom: 44000, // savings above this attract roofs, cars and relatives...
     earmarkMargin: 1.15, // ...unless set aside: the chosen mountain's price times this is safe
     spillShare: 0.85,
-    pensionShare: 0.45,
-    pensionMin: 14800,
+    pensionShare: 0.55,
+    pensionMin: 17500,
     debtInterest: 0.1,
     moveCost: 500,
     movesPerYear: 1,
@@ -40,12 +40,15 @@ export const CONFIG = {
   },
 
   climb: {
-    tripsPerYear: 1,
+    // Years before work, savings and family allow another trip. `s.trips` counts them down.
+    restYears: { 1: 1, 2: 1, 3: 2, 4: 3, 5: 3, 6: 4 },
+    restAfterFailure: 1,
+    restRetired: 2,
     maxUnpaidWeeks: 8,
     retiredWeeks: 30,
     guideFee: { 1: 150, 2: 200, 3: 350, 4: 0, 5: 0, 6: 0 },
     guideIncludedFrom: 4,
-    stages: { 1: 1, 2: 1, 3: 2, 4: 2, 5: 3, 6: 3 },
+    stages: { 1: 1, 2: 1, 3: 1, 4: 2, 5: 2, 6: 3 },
     // Areas where the calendar season changes the odds.
     seasonalAreas: ['uk', 'europe', 'north-america'],
   },
@@ -55,7 +58,7 @@ export const CONFIG = {
     fitnessMid: 50,
     fitnessWeight: 0.6,
     experienceWeight: 0.4,
-    need: { 1: 0, 2: 6, 3: 24, 4: 55, 5: 82, 6: 100 },
+    need: { 1: 0, 2: 6, 3: 24, 4: 55, 5: 82, 6: 92 },
     kitShort: -12,
     kitExtra: 3,
     season: { spring: 0, summer: 5, autumn: 0, winter: 0 },
@@ -91,7 +94,7 @@ export const CONFIG = {
     drift: 0.35,
     climbFitnessPerGrade: 1,
     experienceMax: 100,
-    summitExperiencePerGrade: 2,
+    summitExperiencePerGrade: 3,
     failExperiencePerGrade: 1,
   },
 
@@ -102,7 +105,7 @@ export const CONFIG = {
   },
 
   // Suggested goals: years of saving that count as "within reach" and "a stretch".
-  goals: { reachYears: 2, reachOdds: 60, stretchYears: 8, stretchOdds: 40, horizon: 40 },
+  goals: { reachYears: 2, reachOdds: 60, stretchYears: 8, stretchOdds: 40, realisticFrom: 45, dreamYears: 12, dreamOdds: 30, horizon: 40 },
 
   heir: {
     cashShare: 0.6,

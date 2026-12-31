@@ -1,8 +1,6 @@
-// Title, birth, the turn of the year, the year hub and credits.
-import { CONFIG } from '../engine/index.js';
-import { fitnessCeiling } from '../engine/body.js';
-import { html, money, plural, picture, kitName, oddsBadge, stamp, topbar } from './dom.js';
-import { suggestPeak } from './screen-peaks.js';
+// Title, birth, the hub (which is also where a climb ends), the passing years and credits.
+import { html, money, plural, picture, oddsBadge, stamp, topbar, years } from './dom.js';
+import { quoteFor, areaName } from './screen-peaks.js';
 
 const find = (list, id) => list.find((x) => x.id === id);
 
@@ -13,19 +11,14 @@ export const jobName = (data, s) => (s.study
 export function title({ data, s, best }) {
   const n = data.mountains.length;
   const alive = s && s.phase !== 'dead';
-  const hero = data.mountains.find((m) => m.id === 'suilven') ?? data.mountains[0];
+  const hero = find(data.mountains, 'matterhorn') ?? data.mountains[0];
   return html`<main class="title">
     <div class="poster">
-      <p class="kicker">See Britain while your knees last</p>
+      <p class="kicker">See the world while your knees last</p>
       <h1 tabindex="-1">Bucket<br>List</h1>
       ${picture(hero.id, `${hero.name}, drawn as a travel poster`, { eager: true })}
-      <p class="strap">One life. ${n} mountains. Limited holiday.</p>
+      <p class="strap">One life. ${n} famous mountains. Limited holiday.</p>
     </div>
-    <ol class="howto">
-      <li><b>Work</b> pays. It also takes most of the year.</li>
-      <li><b>Spend your free weeks</b> climbing, training or earning.</li>
-      <li><b>Tick the list</b> before old age, or a mountain, stops you.</li>
-    </ol>
     <div class="actions">
       ${alive ? html`<button class="btn primary" data-act="continue">Continue: ${s.name}, ${s.age}</button>` : ''}
       ${s && !alive ? html`<button class="btn primary" data-act="continue">Read ${s.name}’s obituary</button>` : ''}
@@ -37,131 +30,124 @@ export function title({ data, s, best }) {
 }
 
 export function birth({ data, s }) {
-  const place = find(data.locations, s.birth.place);
-  const job = find(data.careers.careers, s.career);
   return html`<main class="birth">
-    <div class="postcard">
-      <p class="kicker">${s.generation > 1 ? `Generation ${s.generation} of the family` : 'Arrival'}</p>
+    <article class="postcard">
+      <p class="kicker">${s.generation > 1 ? `Generation ${s.generation}` : 'A birth'}</p>
       <h1 tabindex="-1">${s.name}</h1>
       <p class="lead">${s.birth.text}</p>
-      <p class="fine">${place.name}. ${place.blurb}</p>
-    </div>
-    <p class="note">Eighteen years pass without incident worth listing. You find work as a ${job.name.toLowerCase()}. ${job.blurb}</p>
+    </article>
     <dl class="stats">
-      <div><dt>Cash</dt><dd>${money(s.cash)}</dd></div>
-      <div><dt>Fitness</dt><dd>${Math.round(s.fitness)}</dd></div>
-      <div><dt>Ticks</dt><dd>${s.ticked.length}</dd></div>
+      <div><dt>Age</dt><dd>${s.age}</dd></div>
+      <div><dt>Bank</dt><dd>${money(s.cash)}</dd></div>
+      <div><dt>Ticked</dt><dd>${s.ticked.length}<small>/${data.mountains.length}</small></dd></div>
     </dl>
-    <p class="note">Your aim: tick as many of the ${data.mountains.length} mountains as one life allows. Money buys the trip. Free weeks let you take it.</p>
-    <div class="actions dock"><button class="btn primary" data-act="start-life">Turn eighteen</button></div>
+    <p class="fine">First job: ${jobName(data, s)}. Every mountain costs money and years. You have a limited number of both.</p>
+    <div class="actions dock"><button class="btn primary" data-act="begin">Start climbing</button></div>
   </main>`;
 }
 
-export function opening({ data, s, ui }) {
-  const y = s.lastYear;
-  const card = s.phase === 'event' ? s.pendingEvent : null;
-  const rows = y ? [
-    [s.study && s.study.yearsDone > 0 ? 'Student income' : 'Pay', y.pay],
-    ['Tax', -y.tax], ['Rent', -y.rent], ['Food and bills', -y.living],
-    ['Course fees', -y.fee], ['Interest on debt', -y.interest],
-  ].filter(([, v]) => v) : [];
-  const change = Math.round(s.fitness - (ui.opening?.fitness ?? s.fitness));
-  return html`<main class="opening">
-    <div class="yearcard">
-      <p class="kicker">${ui.opening?.first ? 'Your first year of adulthood' : 'Another year'}</p>
-      <h1 tabindex="-1"><span>Age</span> ${s.age}</h1>
-    </div>
-    ${y ? html`<table class="ledger">
-      <caption>The year’s money</caption>
-      <tbody>${rows.map(([label, v], i) => html`<tr style="--i:${i}"><th scope="row">${label}</th><td>${money(v)}</td></tr>`)}
-      <tr class="total" style="--i:${rows.length}"><th scope="row">${y.net < 0 ? 'Short this year' : 'Left over'}</th><td>${money(y.net)}</td></tr>
-      <tr style="--i:${rows.length + 1}"><th scope="row">Cash now</th><td>${money(s.cash)}</td></tr></tbody>
-    </table>` : ''}
-    ${change ? html`<p class="note">${change < 0
-      ? `A year off your legs: fitness down ${-change}. Training a week stops this.`
-      : `Your work kept you moving: fitness up ${change}.`}</p>` : ''}
-    ${s.cash < 0 ? html`<p class="note warn">You are in debt. It grows by ${CONFIG.money.debtInterest * 100}% a year. Overtime helps.</p>` : ''}
-    ${card ? html`<section class="card" aria-label="Something has happened">
-        <p class="kicker">By the way</p><p class="cardtext">${card.text}</p>
-        <div class="choices">${card.choices.map((c, i) => html`<button class="btn choice" data-act="event" data-arg="${i}">
-          <span>${c.label}</span>${c.effects?.cash < 0 ? html`<small>${money(-c.effects.cash)}</small>` : ''}</button>`)}</div>
-      </section>` : html`
-      ${s.lastResult ? html`<p class="result">${s.lastResult}</p>` : ''}
-      <div class="actions dock"><button class="btn primary" data-act="into-year">Spend the year: ${plural(s.weeks, 'free week')}</button></div>`}
+const LABELS = { reach: 'Within reach', stretch: 'A stretch', dream: 'The dream' };
+
+function goalCard(ctx, kind, id) {
+  const peak = find(ctx.data.mountains, id);
+  const q = quoteFor(ctx, peak);
+  const when = q.affordable ? 'Go now' : q.yearsToAfford === null ? 'Not on this wage'
+    : ctx.s.cash >= q.cost && q.yearsToAfford <= 1 ? 'Next year' : `In ${years(q.yearsToAfford || 1)}`;
+  return html`<button class="goal ${kind}" data-act="peak" data-arg="${id}">
+    ${picture(id, '', { eager: true })}
+    <span class="goaltag">${LABELS[kind]}</span>
+    <span class="goalinfo"><b>${peak.name}</b>
+      <span><span>${money(q.cost)}</span><span>${when}</span>${oddsBadge(q.word)}</span></span>
+  </button>`;
+}
+
+const LIFESTYLES = [['graft', 'Graft', 'money'], ['steady', 'Steady', 'both'], ['train', 'Train', 'fitness']];
+
+function passportLine({ data, s }, peak) {
+  const inArea = s.ticked.filter((id) => find(data.mountains, id).area === peak.area).length;
+  const where = `${peak.area === 'uk' ? 'the ' : ''}${areaName(data, peak.area)}`;
+  return inArea === 1 ? `First in ${where}.` : `${inArea} stamps in ${where}.`;
+}
+
+// The top of the hub straight after a climb.
+function result(ctx) {
+  const { data, s } = ctx;
+  const { peakId, outcome, text, cost } = s.lastClimb;
+  const peak = find(data.mountains, peakId);
+  const label = { summit: 'SUMMIT', 'turned-back': 'TURNED BACK', injured: 'INJURED', dead: 'LOST' }[outcome];
+  return html`<section class="result-head ${outcome}">
+    <div class="hero">${picture(peakId, peak.name, { eager: true })}${stamp(label, `slam ${outcome}`)}</div>
+    <h1 tabindex="-1">${peak.name}</h1>
+    ${outcome === 'summit' ? html`<p class="moment">${passportLine(ctx, peak)}</p>` : ''}
+    <p>${text}</p>
+    <p class="fine">Age ${s.age} · spent ${money(cost)} · ${money(s.cash)} left · ${s.ticked.length} of ${data.mountains.length} ticked</p>
+  </section>`;
+}
+
+export function hub(ctx) {
+  const { data, s, engine, ui, note } = ctx;
+  if (s.phase === 'dead') {
+    return html`<main class="hub after">${result(ctx)}
+      <div class="actions dock"><button class="btn primary" data-act="close-outcome">Read the obituary</button></div></main>`;
+  }
+  const goals = engine.suggestGoals(s);
+  const ids = ['reach', 'stretch', 'dream'].filter((k) => goals[k]);
+  const after = ui.outcome && s.lastClimb;
+  return html`<main class="hub ${after ? 'after' : ''}">
+    ${after ? result(ctx) : html`<header class="hubhead">
+      <h1 tabindex="-1">Age ${s.age}</h1>
+      <dl><div><dt>Bank</dt><dd class="${s.cash < 0 ? 'neg' : ''}">${money(s.cash)}</dd></div>
+        <div><dt>Fitness</dt><dd>${Math.round(s.fitness)}</dd></div>
+        <div><dt>Ticked</dt><dd>${s.ticked.length}<small>/${data.mountains.length}</small></dd></div></dl>
+    </header>`}
+    ${note ? html`<p class="result" role="status">${note}</p>` : ''}
+    ${after ? html`<h2>Next</h2>` : ''}
+    <div class="goals">${ids.map((k) => goalCard(ctx, k, goals[k]))}
+      ${ids.length ? '' : html`<p class="lead">Every mountain is ticked. You may now live as other people do.</p>`}</div>
+    <div class="lifestyle" role="group" aria-label="How you spend your years">${LIFESTYLES.map(([id, label, gain]) => html`
+      <button data-act="lifestyle" data-arg="${id}" data-key="ls:${id}" aria-pressed="${s.lifestyle === id}"><b>${label}</b><small>${gain}</small></button>`)}</div>
+    <nav class="nav">
+      <button data-act="go" data-arg="peaks">Peaks</button>
+      <button data-act="go" data-arg="passport">Passport</button>
+      <button data-act="go" data-arg="life">Life</button>
+      <button data-act="a-year" aria-label="Wait a year">+1 year</button>
+      <button data-act="title" aria-label="Title screen">☰</button>
+    </nav>
   </main>`;
 }
 
-// The stretch of a life from 18 to 90 as a ridge, with a flag where you are.
-function lifeline(age) {
-  const at = Math.min(100, Math.max(0, ((age - 18) / 72) * 100));
-  return html`<div class="lifeline" role="img" aria-label="You are ${age}. Knees decline from 30.">
-    <svg viewBox="0 0 100 20" preserveAspectRatio="none" aria-hidden="true">
-      <path class="far" d="M0 20L0 15 9 9 17 4 26 7 38 6 52 10 70 14 85 17 100 19 100 20z"/>
-      <clipPath id="past"><rect width="${at}" height="20"/></clipPath>
-      <path class="past" clip-path="url(#past)" d="M0 20L0 15 9 9 17 4 26 7 38 6 52 10 70 14 85 17 100 19 100 20z"/>
-    </svg>
-    <i style="left:${at}%"></i>
-    <p><span>18</span><span>${age < 30 ? 'Prime knees ahead' : age < 50 ? 'Knees under review' : age < 65 ? 'Borrowed cartilage' : 'Every year a bonus'}</span><span>90</span></p>
-  </div>`;
-}
-
-export function year(ctx) {
-  const { engine, data, s } = ctx;
-  const next = suggestPeak(ctx);
-  const overtimePay = s.weeks > 0 ? engine.overtime(s).cash - s.cash : 0;
-  const trainGain = s.weeks > 0 ? Math.round(engine.train(s).fitness - s.fitness) : 0;
-  const ceiling = Math.round(fitnessCeiling(s.age));
-  const done = s.ticked.length === data.mountains.length;
-  let advice;
-  if (done) advice = 'Every mountain is ticked. You may now live as other people do.';
-  else if (s.weeks === 0) advice = 'No free weeks left. End the year and get paid again.';
-  else if (next) advice = s.ticked.length ? 'Pick a mountain, or spend a week getting ready.' : 'Start here. Tap the picture to see the price and your chances.';
-  else advice = s.cash <= 0 ? 'No mountain is within your means. Work overtime, or end the year.' : 'Nothing fits this year. Earn, train, or end the year.';
-
-  return html`<main class="hub">
-    <header class="hubhead">
-      <button class="iconbtn" data-act="title" aria-label="Title screen">☰</button>
-      <div><h1 tabindex="-1">Age ${s.age}</h1><p>${s.name} · ${find(data.locations, s.location).name}</p></div>
-    </header>
-    ${lifeline(s.age)}
-    <dl class="stats four">
-      <div><dt>Cash</dt><dd class="${s.cash < 0 ? 'neg' : ''}">${money(s.cash)}</dd></div>
-      <div><dt>Weeks left</dt><dd>${s.weeks}</dd></div>
-      <div><dt>Fitness</dt><dd>${Math.round(s.fitness)}<small>/${ceiling}</small></dd></div>
-      <div><dt>Ticks</dt><dd>${s.ticked.length}<small>/${data.mountains.length}</small></dd></div>
+// Years going by, and whatever interrupts them.
+export function passing({ data, s, scene, note }) {
+  const p = scene?.passed ?? s.passed ?? { from: s.age, to: s.age, years: [], notes: [], saved: 0 };
+  const start = scene ? scene.start : { age: s.age, cash: s.cash, fitness: s.fitness };
+  const goal = find(data.mountains, s.goal);
+  const card = !scene && s.phase === 'event' ? s.pendingEvent : null;
+  return html`<main class="passing ${scene ? 'running' : ''}">
+    <p class="kicker">${goal ? `Saving for ${goal.name}` : 'Life goes on'}</p>
+    <h1 tabindex="-1"><small>Age</small> <span id="p-age">${start.age}</span></h1>
+    <dl class="stats">
+      <div><dt>Bank</dt><dd id="p-cash">${money(start.cash)}</dd></div>
+      <div><dt>Fitness</dt><dd id="p-fit">${Math.round(start.fitness)}</dd></div>
     </dl>
-    <div class="weeks" aria-hidden="true">${Array.from({ length: s.weeks }, () => html`<i></i>`)}</div>
-    ${s.lastResult ? html`<p class="result" role="status">${s.lastResult}</p>` : ''}
-    <p class="advice">${advice}</p>
-    ${next ? html`<button class="nextpeak" data-act="peak" data-arg="${next.peak.id}">
-      ${picture(next.peak.id, '', { eager: true })}
-      <span class="nextinfo"><small>Within reach</small><b>${next.peak.name}</b>
-        <span>${money(next.quote.cost)} · ${plural(next.quote.weeks, 'week')} ${oddsBadge(next.quote.word)}</span></span>
-    </button>` : ''}
-    <div class="grid2">
-      <button class="btn tile" data-act="train" ${s.weeks < 1 ? html`disabled` : ''}>
-        <b>Train</b><small>1 week · fitness +${trainGain}</small></button>
-      <button class="btn tile" data-act="overtime" ${s.weeks < 1 ? html`disabled` : ''}>
-        <b>Overtime</b><small>1 week · ${overtimePay ? `+${money(overtimePay)}` : 'extra pay'}</small></button>
-      <button class="btn tile wide" data-act="go" data-arg="life">
-        <b>Life admin</b><small>${jobName(data, s)} · ${kitName(s.kit)}</small></button>
-    </div>
-    <div class="actions dock pair">
-      <button class="btn ${s.weeks && !done ? 'primary' : ''}" data-act="go" data-arg="peaks">The list</button>
-      <button class="btn ${s.weeks && !done ? '' : 'primary'}" data-act="end-year">End the year</button>
-    </div>
+    <div class="track" aria-hidden="true"><i id="p-bar"></i></div>
+    ${note ? html`<p class="result">${note}</p>` : ''}
+    ${scene ? html`<p class="fine center">Tap to skip</p>` : ''}
+    ${(p.notes ?? []).map((n) => html`<p class="note">${n}</p>`)}
+    ${card ? html`<article class="card">
+      <p class="cardtext">${card.text}</p>
+      <div class="choices">${card.choices.map((c, i) => html`<button class="btn choice" data-act="event" data-arg="${i}">${c.label}</button>`)}</div>
+    </article>` : ''}
   </main>`;
 }
 
-export function credits({ data }) {
+export function credits() {
   return html`${topbar('Credits')}<main class="credits">
-    <h2>The mountains</h2>
-    <p>${plural(data.mountains.length, 'peak')}, each drawn from the real shape of the ground.</p>
-    <p>Terrain data: Mapzen/Tilezen Terrain Tiles on AWS Open Data and their source providers.</p>
-    <h2>A serious note</h2>
-    <p>Grades are for the game and are not climbing advice. Real mountains need a real map, a real forecast and the willingness to go home.</p>
-    <h2>The people</h2>
-    <p>Everyone in this game is invented. So are their landlords, though not by much.</p>
-    ${stamp('FILED', 'small')}
+    <h2>Mountain shapes</h2>
+    <p>Drawn from Mapzen/Tilezen Terrain Tiles on AWS Open Data and their source providers, including SRTM, GMTED2010, NED, EU-DEM, ArcticDEM and ETOPO1.</p>
+    <p class="fine">EU-DEM was produced using Copernicus data funded by the European Union. UK terrain includes Environment Agency data © Crown copyright.</p>
+    <h2>Not advice</h2>
+    <p>This is a game. Its grades, prices, odds and remarks are not mountaineering advice. Real mountains require a map, a forecast and someone who knows where you are.</p>
+    <p class="fine">All people in this game are invented. Your progress is stored on this device only.</p>
+    ${stamp('THE END?', 'small')}
   </main>`;
 }

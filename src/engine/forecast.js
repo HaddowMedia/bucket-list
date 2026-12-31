@@ -18,10 +18,11 @@ export function forecast(data, s) {
 }
 
 // Years until the trip (plus `extra` pounds) is covered, or null if it never is.
-export function yearsUntil(years, peak, extra = 0) {
+// `rest` years must pass first, whatever the money says.
+export function yearsUntil(years, peak, extra = 0, rest = 0) {
   const hit = years.find((y) => {
     const unpaidWeeks = Math.max(0, peak.weeks - y.leave);
-    return unpaidWeeks <= CONFIG.climb.maxUnpaidWeeks && y.cash >= peak.price + extra + unpaidWeeks * y.weekly;
+    return y.n >= rest && unpaidWeeks <= CONFIG.climb.maxUnpaidWeeks && y.cash >= peak.price + extra + unpaidWeeks * y.weekly;
   });
   return hit ? hit.n : null;
 }

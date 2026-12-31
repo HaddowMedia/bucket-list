@@ -20,7 +20,7 @@ export function suggest(data, s) {
     const q = quote(data, s, peak.id, {}, years);
     const kitted = { ...s, kit: Math.max(s.kit, q.suggestedKit) };
     let wait = q.yearsToAfford;
-    if (q.kitCost) wait = q.affordable && s.cash >= q.cost + q.kitCost ? 0 : yearsUntil(years, peak, q.kitCost + q.guideFee);
+    if (q.kitCost) wait = q.affordable && s.cash >= q.cost + q.kitCost ? 0 : yearsUntil(years, peak, q.kitCost + q.guideFee, s.trips);
     return {
       peak,
       wait: wait ?? Infinity,
@@ -47,7 +47,12 @@ export function suggest(data, s) {
 
   // The dream is a famous giant, and stays the same until it is climbed.
   const dream = choose(
-    [(c) => c.peak.grade >= 5, () => true],
+    [
+      // Older players get a dream they could still live to see.
+      ...(s.age >= g.realisticFrom ? [5, 4, 3].map((min) => (c) => c.peak.grade >= min && c.wait <= g.dreamYears && c.odds >= g.dreamOdds) : []),
+      (c) => c.peak.grade >= 5,
+      () => true,
+    ],
     (c) => (c.peak.grade >= 5 ? c.luck + (['everest', 'matterhorn', 'k2', 'eiger'].includes(c.peak.id) ? 0.6 : 0) : c.peak.grade),
   );
 
@@ -62,15 +67,17 @@ export function suggest(data, s) {
       (c) => c.now,
       () => true,
     ],
-    first ? (c) => c.peak.grade + 3 * c.luck : (c) => appeal(c) - 2 * c.wait + c.odds / 20,
+    first ? (c) => c.peak.grade + 3 * c.luck : (c) => (c.odds >= g.reachOdds ? appeal(c) - 2 * c.wait + c.odds / 20 : c.odds - 100 - 2 * Math.min(c.wait, 40)),
   );
   const stretch = choose(
     [
       (c) => c.wait >= 2 && c.wait <= g.stretchYears && c.odds >= g.stretchOdds,
-      (c) => c.wait >= 1 && c.wait <= g.stretchYears * 2 && c.odds >= g.stretchOdds / 2,
+      (c) => c.wait >= 1 && c.wait <= g.stretchYears * 2 && c.odds >= g.stretchOdds,
+      (c) => c.wait <= g.stretchYears * 2 && c.odds >= g.stretchOdds,
       () => true,
     ],
-    (c) => appeal(c) + c.odds / 30,
+    // With nothing sensible left, offer the least hopeless.
+    (c) => (c.odds >= g.stretchOdds ? appeal(c) + c.odds / 30 : c.odds),
   );
 
   return { reach, stretch, dream };

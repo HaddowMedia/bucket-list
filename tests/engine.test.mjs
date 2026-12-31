@@ -102,15 +102,17 @@ test('the price is list price, plus unpaid weeks, plus a guide', () => {
   assert.equal(engine.peakQuote(s, 'ben-nevis', { guide: true }).cost, 130 + CONFIG.climb.guideFee[2]);
   assert.equal(q.affordable, false);
   assert.ok(q.yearsToAfford > 1);
-  assert.equal(engine.peakQuote(ready({ career: 'kitchen-porter', location: 'kensington', cash: -5000 }), 'everest').yearsToAfford, null);
+  assert.equal(engine.peakQuote(ready({ career: 'kitchen-porter', location: 'kensington', cash: -25000 }), 'everest').yearsToAfford, null);
 });
 
-test('one expedition a year', () => {
+test('a trip uses up leave: bigger summits cost more years before the next', () => {
+  const big = playOut(quiet.startClimb(ready({ cash: 90000, fitness: 100, experience: 100, seed: 1 }), 'kilimanjaro', { guide: true }));
+  assert.equal(quiet.peakQuote(big, 'arthurs-seat').restYears, big.lastClimb.outcome === 'summit' ? CONFIG.climb.restYears[3] : CONFIG.climb.restAfterFailure);
   const s = playOut(engine.startClimb(ready(), 'pen-y-fan'));
   const q = engine.peakQuote(s, 'arthurs-seat');
   assert.equal(q.affordable, false);
   assert.equal(q.yearsToAfford, 1);
-  assert.throws(() => engine.startClimb(s, 'arthurs-seat'), /One expedition/);
+  assert.throws(() => engine.startClimb(s, 'arthurs-seat'), /more leave/);
   const next = quiet.liveYears(quiet.setGoal(s, 'arthurs-seat'));
   assert.equal(next.passed.reason, 'ready');
   assert.equal(next.age, 19);

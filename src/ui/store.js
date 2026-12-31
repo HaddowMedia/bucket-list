@@ -1,8 +1,8 @@
-// Saving and loading. Nothing here may stop the game loading.
+// Saving and loading. Nothing here may stop the game loading. Version 1 saves are left alone.
 import { CONFIG } from '../engine/index.js';
 
-const SAVE = 'bucketlist.save.v1';
-const BEST = 'bucketlist.best.v1';
+const SAVE = 'bucketlist.save.v2';
+const BEST = 'bucketlist.best.v2';
 
 function read(key) {
   try {
@@ -28,17 +28,14 @@ function validState(s, data) {
   const peak = (id) => has(data.mountains, id);
   const card = (c) => c && typeof c.text === 'string' && Array.isArray(c.choices) && c.choices.every((x) => typeof x?.label === 'string');
   return s && s.version === CONFIG.stateVersion
-    && ['birth', 'year', 'event', 'climb', 'dead'].includes(s.phase)
-    && ['rng', 'age', 'cash', 'fitness', 'experience', 'education', 'kit', 'weeks', 'careerYears', 'moves', 'generation'].every((k) => num(s[k]))
-    && typeof s.name === 'string' && typeof s.birth?.text === 'string' && has(data.locations, s.birth.place)
+    && ['hub', 'event', 'climb', 'dead'].includes(s.phase)
+    && ['rng', 'age', 'cash', 'fitness', 'kit'].every((k) => num(s[k]))
+    && typeof s.name === 'string' && typeof s.birth?.text === 'string'
     && has(data.locations, s.location) && has(data.careers.careers, s.career)
-    && (s.study === null || (has(data.careers.courses, s.study?.courseId) && num(s.study.yearsDone)))
     && CONFIG.kit.names[s.kit] !== undefined
     && ['ticked', 'inherited'].every((k) => Array.isArray(s[k]) && s[k].every(peak))
-    && ['qualifications', 'seen', 'ancestors'].every((k) => Array.isArray(s[k]))
-    && s.failures && typeof s.failures === 'object' && Object.keys(s.failures).every(peak)
     && (s.phase !== 'event' || card(s.pendingEvent))
-    && (s.phase !== 'climb' || (card(s.climb?.card) && peak(s.climb.peakId) && num(s.climb.odds) && s.climb.options && Array.isArray(s.climb.used)))
+    && (s.phase !== 'climb' || (card(s.climb?.card) && peak(s.climb.peakId) && num(s.climb.odds)))
     && (!s.lastClimb || (peak(s.lastClimb.peakId) && typeof s.lastClimb.text === 'string'))
     && (s.phase !== 'dead' || (num(s.death?.age) && (s.death.cause !== 'mountain' || peak(s.death.peakId))));
 }
@@ -61,10 +58,10 @@ export function clearGame() {
 }
 
 export function loadBest() {
-  const empty = { lives: 0, ticks: 0, name: '', familyTicks: 0, age: 0 };
+  const empty = { lives: 0, ticks: 0, name: '', familyTicks: 0 };
   try {
     const b = JSON.parse(read(BEST)) ?? {};
-    for (const k of ['lives', 'ticks', 'familyTicks', 'age']) if (num(b[k])) empty[k] = b[k];
+    for (const k of ['lives', 'ticks', 'familyTicks']) if (num(b[k])) empty[k] = b[k];
     if (typeof b.name === 'string') empty.name = b.name;
   } catch { /* start the records again */ }
   return empty;
@@ -78,6 +75,5 @@ export function recordLife(obituary) {
     best.name = obituary.name;
   }
   best.familyTicks = Math.max(best.familyTicks, obituary.familyTicks);
-  best.age = Math.max(best.age, obituary.age);
   write(BEST, best);
 }

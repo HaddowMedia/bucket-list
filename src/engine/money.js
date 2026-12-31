@@ -98,7 +98,7 @@ export function payYear(data, s) {
   s.lastYear = year;
   s.weeks = leaveWeeks(data, s);
   s.unpaidUsed = 0;
-  s.trips = 0;
+  s.trips = Math.max(0, s.trips - 1);
   s.moves = 0;
 }
 
