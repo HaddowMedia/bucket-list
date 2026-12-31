@@ -9,8 +9,24 @@ const int = v => Math.round(v);
  * Faceted summit drawn over the terrain. `faces` are [tone, [[across, below], ...]]: metres right of the
  * summit and metres below the listed height, scaled exactly like the terrain around it.
  */
-export function handForm({ cam, t, tint, palette }, faces, outlineOnly = false) {
-  const points = pts => pts.map(([dx, dh]) => [cam.cx + dx * cam.fx / cam.distance, cam.summitY + dh * cam.fy / cam.distance]);
+// Break a straight edge into a jagged one. The jitter depends only on the two end points, so faces that
+// share an edge still meet.
+function crumble(a, b, amp) {
+  if (a[0] > b[0] || (a[0] === b[0] && a[1] > b[1])) return crumble(b, a, amp).reverse();
+  const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+  if (len < amp * 3) return [a, b];
+  const noise = Math.sin(a[0] * 12.9898 + a[1] * 78.233 + b[0] * 37.719 + b[1] * 4.581) * 43758.5453;
+  const k = (noise - Math.floor(noise) - 0.5) * Math.min(amp * 2, len * 0.22);
+  const mid = [(a[0] + b[0]) / 2 - (b[1] - a[1]) / len * k, (a[1] + b[1]) / 2 + (b[0] - a[0]) / len * k];
+  return [...crumble(a, mid, amp).slice(0, -1), ...crumble(mid, b, amp)];
+}
+
+export function handForm({ cam, t, tint, palette, view }, faces, outlineOnly = false) {
+  const jag = pts => (view.rough ? pts.flatMap((a, i) => {
+    const b = pts[(i + 1) % pts.length], line = crumble(a, b, view.rough);
+    return (line[0] === a ? line : [...line].reverse()).slice(0, -1);
+  }) : pts);
+  const points = pts => jag(pts).map(([dx, dh]) => [cam.cx + dx * cam.fx / cam.distance, cam.summitY + dh * cam.fy / cam.distance]);
   if (outlineOnly) return faces.map(([, pts]) => points(pts));
   const tones = {
     lit: palette[0][2], shade: palette[0][1], deep: palette[0][0], mid: mix(palette[0][1], palette[0][2], 0.5),
@@ -37,7 +53,7 @@ export function scatter(scene, cover = []) {
     for (let tries = 0; tries < wanted * 60 && found.length < wanted; tries++) {
       const x = int(rand() * (w - 1)), y = int(h * 0.3 + rand() * h * 0.68);
       const i = y * w + x;
-      if (!layer[i] || layer[i] > 3 || wet[i] || alt[i] > (spec.to ?? 1e5) || alt[i] < (spec.from ?? -1e5)) continue;
+      if (y / S < (spec.minY ?? 0) || !layer[i] || layer[i] > 3 || wet[i] || alt[i] > (spec.to ?? 1e5) || alt[i] < (spec.from ?? -1e5)) continue;
       found.push([x / S, y / S, depth[i]]);
     }
     found.sort((a, b) => b[2] - a[2]);
@@ -145,18 +161,36 @@ export function props(scene, list = []) {
           + path(pale, `M${x - 70} ${y + 52}q40-14 78-6t68 10q-30 14-76 10t-70-14z`, ' opacity=".7"')
           + path(shade('#23272a'), `M${x - 125} 300V${y + 50}l30-8 24 12 16 22-10 24zM${x + 70} 300l8-30 24-16 30 4 12 42z`);
       }
-      case 'terraces': { // Machu Picchu: uneven flights of terraces, roofless gabled houses and a green plaza
-        let grass = '', wall = '', house = '', gap = '';
-        const flight = (fx, fy2, n, w, step) => { for (let i = 0; i < n; i++) { const l = fx - i * step, ry = fy2 + i * 9; grass += `M${l} ${ry}h${w + i * step}v5h-${w + i * step}z`; wall += `M${l} ${ry + 5}h${w + i * step}v4h-${w + i * step}z`; } };
-        flight(x - 116, y + 6, 8, 74, 9);
-        flight(x + 76, y - 8, 9, 60, 3);
-        for (const [dx, dy, w] of [[-38, 4, 17], [-18, 0, 14], [-1, 6, 19], [22, 1, 13], [40, 8, 17], [-46, 24, 21], [-20, 27, 15], [12, 25, 23], [40, 29, 15], [-34, 48, 17], [-8, 52, 25], [28, 50, 17], [128, -20, 16], [148, -18, 13]]) {
-          const hx = x + dx, hy = y + dy + 10, h = 8 + int(rand() * 3);
-          house += `M${hx} ${hy}v-${h}l${num(w * 0.18)}-6 ${num(w * 0.18)} 6h${num(w * 0.64)}v${h}z`;
-          gap += `M${hx + 4} ${hy}v-4h3v4zM${hx + w - 7} ${hy - 6}h3v3h-3z`;
+      case 'terraces': { // Machu Picchu: curving stone terraces, roofless gabled houses round a long green plaza
+        const n = v => num(v);
+        let grass = '', stone = '', front = '', side = '', gap = '';
+        const band = (ax, ay, bx, by, bow, depth) => {
+          const mx = (ax + bx) / 2, my = (ay + by) / 2 + bow;
+          grass += `M${n(ax)} ${n(ay)}Q${n(mx)} ${n(my)} ${n(bx)} ${n(by)}l0 ${depth}Q${n(mx)} ${n(my + depth)} ${n(ax)} ${n(ay + depth)}z`;
+          stone += `M${n(ax)} ${n(ay + depth)}Q${n(mx)} ${n(my + depth)} ${n(bx)} ${n(by)+depth}l0 2.6Q${n(mx)} ${n(my + depth + 2.6)} ${n(ax)} ${n(ay + depth + 2.6)}z`;
+        };
+        // farming terraces stepping down the left and right slopes
+        for (let i = 0; i < 9; i++) band(-4, y - 6 + i * 11 + i, x - 96 + i * 3, y + 12 + i * 10, -9 + i, 4 + i * 0.3);
+        for (let i = 0; i < 7; i++) band(x + 112 - i * 4, y + 8 + i * 12, 404, y - 22 + i * 13, 7, 4 + i * 0.3);
+        // houses: a lit front with two gables and no roof, a shaded side wall, doors and windows
+        const house = (hx, hy, w, hh, gable) => {
+          front += `M${n(hx)} ${n(hy)}v-${n(hh)}l${n(w * 0.16)}-${n(gable)} ${n(w * 0.16)} ${n(gable)}h${n(w * 0.36)}l${n(w * 0.16)}-${n(gable)} ${n(w * 0.16)} ${n(gable)}v${n(hh)}z`;
+          side += `M${n(hx + w)} ${n(hy)}v-${n(hh)}l${n(hh * 0.6)}-${n(hh * 0.45)}v${n(hh)}z`;
+          gap += `M${n(hx + w * 0.42)} ${n(hy)}l.6-${n(hh * 0.62)}h${n(w * 0.12)}l.6 ${n(hh * 0.62)}zM${n(hx + w * 0.14)} ${n(hy - hh * 0.62)}h2.2v2.4h-2.2zM${n(hx + w * 0.76)} ${n(hy - hh * 0.62)}h2.2v2.4h-2.2z`;
+        };
+        for (const [dx, dy, count, w, hh, rise] of [[-74, 0, 5, 14, 5, -1], [6, -6, 5, 13, 5, 1.6], [-88, 17, 4, 18, 7, -1.2], [20, 12, 4, 19, 7, 1.8], [-96, 40, 4, 22, 9, -1.5], [34, 36, 3, 25, 10, 2], [-70, 66, 3, 27, 10, -2]]) {
+          let hx = x + dx;
+          for (let i = 0; i < count; i++) {
+            const wide = w * (0.75 + rand() * 0.5);
+            house(hx, y + dy + i * rise + rand() * 3, wide, hh * (0.8 + rand() * 0.45), 3 + hh * 0.3);
+            hx += wide + 4 + rand() * 4;
+          }
+          band(x + dx - 6, y + dy + 1, hx + 4, y + dy + 1 + count * rise, 2, 2);
         }
-        return path(shade('#6f8a48'), grass) + path(shade('#a39a86'), wall) + path(shade('#bdb29c'), house) + path(shade('#4e483f'), gap);
+        return path(shade('#7f9a4a'), grass) + path(shade('#8f887a'), stone) + path(shade('#c3b9a3'), front) + path(shade('#8d8575'), side) + path(shade('#3f3a33'), gap)
+          + path(shade('#3c5c38'), `M${x - 3} ${y + 30}q-10-2-9-8q1-7 10-6q10 0 9 7q-1 6-8 7l1 9h-3z`);
       }
+
       case 'moon':
         return `<circle cx="${x}" cy="${y}" r="${int(9 * k)}" fill="#eee9d0"/>`;
       case 'lamps': { // a string of head torches up a night path
@@ -196,6 +230,24 @@ export function props(scene, list = []) {
           for (const [dx, dy] of [[-16, -10], [-10, -20], [0, -25], [10, -19], [17, -9]]) d += `M${ax - v(3)} ${ay}L${ax + v(dx)} ${ay + num(dy * b) * 1}L${ax + v(3)} ${ay}z`;
         }
         return path(shade('#6f8f7a'), d);
+      }
+      case 'canopy': { // forest clinging to a hand-drawn slope: tree crowns inside an outline given in metres
+        const poly = p.points.map(([dx, dh]) => [cam.cx + dx * cam.fx / cam.distance, cam.summitY + dh * cam.fy / cam.distance]);
+        const xs = poly.map(q => q[0]), ys = poly.map(q => q[1]);
+        const x0 = Math.min(...xs), y0 = Math.min(...ys), wide = Math.max(...xs) - x0, high = Math.max(...ys) - y0;
+        const inside = (px, py) => poly.reduce((odd, [ax, ay], i) => {
+          const [bx, by] = poly[(i + 1) % poly.length];
+          return (ay > py) !== (by > py) && px < ax + (bx - ax) * (py - ay) / (by - ay) ? !odd : odd;
+        }, false);
+        const paths = p.colours.map(() => '');
+        for (let n = 0, tries = 0; n < (p.count ?? 120) && tries < 5000; tries++) {
+          const px = x0 + rand() * wide, py = y0 + rand() * high;
+          if (!inside(px, py)) continue;
+          const r = (p.size ?? 3) * (0.6 + rand() * 0.8);
+          paths[int(rand() * (p.colours.length - 1))] += `M${num(px - r)} ${num(py)}q0-${num(r * 1.5)} ${num(r)}-${num(r * 1.4)}q${num(r)} 0 ${num(r)} ${num(r * 1.4)}z`;
+          n++;
+        }
+        return paths.map((d, i) => path(tint(p.colours[i]), d)).join('');
       }
       case 'chorten':
         return path(shade('#efe8da'), `M${x - int(13 * k)} ${y}v-${s(8)}h${s(4)}v-${s(5)}h${s(4)}q${s(0)}-${s(11)} ${s(5)}-${s(11)}t${s(5)} ${s(11)}h${s(4)}v${s(5)}h${s(4)}v${s(8)}z`)
