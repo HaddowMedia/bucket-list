@@ -1,0 +1,13 @@
+[
+  {"id":"skye-islands","name":"Skye & Islands","neighbours":["northwest-highlands","central-highlands"]},
+  {"id":"northwest-highlands","name":"Northwest Highlands","neighbours":["skye-islands","central-highlands","cairngorms"]},
+  {"id":"central-highlands","name":"Central & West Highlands","neighbours":["skye-islands","northwest-highlands","cairngorms","southern-scotland"]},
+  {"id":"cairngorms","name":"Cairngorms","neighbours":["northwest-highlands","central-highlands","southern-scotland"]},
+  {"id":"southern-scotland","name":"Southern Scotland","neighbours":["central-highlands","cairngorms","lake-district","pennines","northern-ireland"]},
+  {"id":"lake-district","name":"Lake District","neighbours":["southern-scotland","pennines"]},
+  {"id":"pennines","name":"Pennines, Peaks & Moors","neighbours":["lake-district","southern-scotland","snowdonia","lowlands"]},
+  {"id":"snowdonia","name":"Snowdonia","neighbours":["pennines","south-wales","lowlands"]},
+  {"id":"south-wales","name":"Mid & South Wales","neighbours":["snowdonia","lowlands"]},
+  {"id":"northern-ireland","name":"Northern Ireland","neighbours":["southern-scotland"]},
+  {"id":"lowlands","name":"Lowland England","neighbours":["pennines","snowdonia","south-wales"]}
+]

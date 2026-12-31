@@ -1,0 +1,27 @@
+# Art style
+**Vintage British travel poster, flat colour, layered ridges.** Quiet and slightly melancholy, so the jokes land against it.
+
+## Peak images (generated, `tools/render-peaks.mjs`)
+- Source: free Terrarium elevation tiles, `https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png` (metres = R*256 + G + B/256 - 32768). Cache in `.cache/`.
+- A true perspective view of the real terrain: try several bearings and distances, pick the most distinctive silhouette with the target summit unmistakably the subject and not hidden.
+- Output `assets/peaks/<id>.svg`, viewBox 0 0 400 300, under 25 KB, no text, no external references.
+- 5-8 depth layers, distant ones paler (haze). Real facets lit from one side: light and shadow planes on the main peak, so it reads as a mountain and not a wiggly line.
+- Snow cap as an accent above about 900m in Scotland, not everywhere.
+- Variety by peak, seeded from id: time of day (dawn, noon, dusk, overcast, moonlit), foreground (loch, moor, pines, drystone wall), sun position.
+
+## Palette by region
+| Region | Leaning |
+|---|---|
+| Skye & Islands | blue-black gabbro, sea teal |
+| Northwest Highlands | rust sandstone, cold blue |
+| Central & West Highlands | heather purple, slate |
+| Cairngorms | pink granite, pale grey |
+| Southern Scotland | straw, soft green |
+| Lake District | bracken orange, lake blue |
+| Pennines, Peaks & Moors | peat brown, dull gold |
+| Snowdonia | slate violet, moss |
+| Mid & South Wales | sandstone red, bright green |
+| Northern Ireland | granite, deep green, sea grey |
+
+## UI
+Paper background #f3ead7, ink #22303a, accent rust #b5482a, moss #56704a. Railway-poster headings (system condensed/slab stack, no web font downloads). Buttons at least 48px tall. A tick is a hand-drawn stamp. Text contrast 4.5:1 or better. Respect reduced motion.
