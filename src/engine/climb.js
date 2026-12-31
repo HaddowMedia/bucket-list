@@ -2,92 +2,91 @@
 import { CONFIG } from './config.js';
 import { addExperience, addFitness } from './body.js';
 import { applyEffects, drawCard } from './cards.js';
-import { GameError, assertYear, clamp, clone, find, yearBlocker } from './util.js';
+import { forecast, yearsUntil } from './forecast.js';
+import { weeklyTakeHome } from './money.js';
+import { GameError, assertHub, clamp, clone, find, hubBlocker, pounds } from './util.js';
 import { randInt, random } from './rng.js';
-
-export function regionDistance(regions, from, to) {
-  const max = CONFIG.climb.travel.length - 1;
-  let frontier = [from];
-  const seen = new Set(frontier);
-  for (let d = 0; d < max; d++) {
-    if (frontier.includes(to)) return d;
-    frontier = frontier
-      .flatMap((id) => regions.find((r) => r.id === id)?.neighbours ?? [])
-      .filter((id) => !seen.has(id) && seen.add(id));
-  }
-  return max;
-}
 
 export function suggestedKit(grade, season) {
   const extra = season === 'winter' ? CONFIG.kit.winterExtra : 0;
   return clamp(grade - 1 + extra, 0, CONFIG.kit.prices.length - 1);
 }
 
-export function computeOdds(s, grade, { season, route, guide }, cardBonus = 0) {
+export function computeOdds(s, grade, { season = 'summer', guide = false, seasonal = true } = {}, cardBonus = 0) {
   const o = CONFIG.odds;
-  const gap = s.kit - suggestedKit(grade, season);
+  const gap = s.kit - suggestedKit(grade, seasonal ? season : 'summer');
   let score = o.base + o.fitnessWeight * (s.fitness - o.fitnessMid) + o.experienceWeight * s.experience - o.need[grade] + cardBonus;
   score += gap < 0 ? -gap * o.kitShort : gap > 0 ? o.kitExtra : 0;
-  score += o.season[season];
-  if (season === 'winter') score -= o.winterBase + o.winterPerGrade * grade;
-  if (route === 'safe') score += o.safeRoute;
-  if (guide) score += o.guide;
+  if (seasonal) {
+    score += o.season[season];
+    if (season === 'winter') score -= o.winterBase + o.winterPerGrade * grade;
+  }
+  if (guide || grade >= CONFIG.climb.guideIncludedFrom) score += o.guide;
+  score -= Math.max(0, (s.age ?? 0) - o.kneesFrom) * o.kneesPerYear;
   return Math.round(clamp(score, o.min, o.max));
 }
 
 export const oddsWord = (odds) => CONFIG.odds.words.find(([min]) => odds >= min)[1];
 
-function normalise({ season = 'summer', route = 'standard', guide = false } = {}) {
+function normalise(peak, { season = 'summer', guide = false } = {}) {
   if (!CONFIG.seasons.includes(season)) throw new GameError('That is not a season.');
-  if (!CONFIG.routes.includes(route)) throw new GameError('That is not a route.');
-  return { season, route, guide: Boolean(guide) };
+  return {
+    season,
+    guide: peak.grade >= CONFIG.climb.guideIncludedFrom || Boolean(guide),
+    seasonal: CONFIG.climb.seasonalAreas.includes(peak.area),
+  };
 }
 
-export function quote(data, s, peakId, options) {
+export function quote(data, s, peakId, options, years) {
   const c = CONFIG.climb;
   const peak = find(data.mountains, peakId, 'mountain');
-  const opts = normalise(options);
-  const home = find(data.locations, s.location, 'place');
-  const distance = regionDistance(data.regions, home.region, peak.region);
-  const travel = c.travel[distance];
-  const daily = c.dailyCost[peak.grade];
+  const opts = normalise(peak, options);
   const guideFee = opts.guide ? c.guideFee[peak.grade] : 0;
-  const weeks = c.weeks[peak.grade] + (opts.route === 'safe' ? c.safeExtraWeeks : 0);
+  const unpaidWeeks = Math.max(0, peak.weeks - s.weeks);
+  const unpaid = unpaidWeeks * weeklyTakeHome(s.lastYear);
+  const cost = peak.price + unpaid + guideFee;
   const odds = computeOdds(s, peak.grade, opts);
+  const kit = suggestedKit(peak.grade, opts.seasonal ? opts.season : 'summer');
 
   const blockers = [];
-  const notNow = yearBlocker(s);
+  const notNow = hubBlocker(s);
   if (notNow) blockers.push(notNow);
   if (s.ticked.includes(peakId)) blockers.push('Already ticked. The list does not take seconds.');
-  if (!notNow && s.weeks < weeks) blockers.push(`Needs ${weeks} free weeks. You have ${s.weeks}.`);
-  if (-s.cash > CONFIG.money.climbDebtLimit) blockers.push('You are too far in debt to go anywhere.');
-  if (peak.grade >= c.guideRequiredGrade && !opts.guide && s.experience < c.guideWaivedExperience) {
-    blockers.push('You need a guide for this. Experience would also do, and you lack it.');
-  }
 
+  const timeNow = s.trips < c.tripsPerYear && unpaidWeeks <= c.maxUnpaidWeeks - s.unpaidUsed;
+  const affordable = timeNow && s.cash >= cost;
   return {
-    cost: travel + daily + guideFee,
-    weeks, odds, word: oddsWord(odds), blockers,
-    travel, daily, guideFee, distance, suggestedKit: suggestedKit(peak.grade, opts.season),
+    cost, price: peak.price, unpaid, guideFee, weeks: peak.weeks, odds, word: oddsWord(odds), blockers, affordable,
+    yearsToAfford: affordable ? 0 : yearsUntil(years ?? forecast(data, s), peak, guideFee),
+    suggestedKit: kit,
+    kitCost: s.kit < kit ? CONFIG.kit.prices[kit] : 0,
+    guideIncluded: peak.grade >= c.guideIncludedFrom,
+    seasonMatters: opts.seasonal,
   };
 }
 
 export function start(data, state, peakId, options) {
-  assertYear(state);
+  assertHub(state);
   const s = clone(state);
   const q = quote(data, s, peakId, options);
   if (q.blockers.length) throw new GameError(q.blockers[0]);
+  if (!q.affordable) {
+    if (s.trips >= CONFIG.climb.tripsPerYear) throw new GameError('One expedition a year. This year has had its turn.');
+    throw new GameError(s.cash < q.cost ? `It costs ${pounds(q.cost)}. You do not have it.` : 'No more time off this year.');
+  }
   const peak = find(data.mountains, peakId, 'mountain');
   s.cash -= q.cost;
-  s.weeks -= q.weeks;
+  s.unpaidUsed += Math.max(0, peak.weeks - s.weeks);
+  s.weeks = Math.max(0, s.weeks - peak.weeks);
+  s.trips += 1;
   s.phase = 'climb';
   s.lastClimb = null;
   s.lastResult = null;
-  const [min, max] = CONFIG.climb.cards[peak.grade];
+  s.passed = null;
   s.climb = {
-    peakId, options: normalise(options), cost: q.cost,
-    cardsLeft: randInt(s, min, max), used: [], bonus: 0, pressedOn: false,
-    card: null, odds: q.odds, word: q.word,
+    peakId, options: normalise(peak, options), cost: q.cost,
+    stage: 0, stages: CONFIG.climb.stages[peak.grade], used: [], bonus: 0, pressedOn: false,
+    card: null, odds: q.odds, word: q.word, lastChange: 0,
   };
   advance(data, s, peak);
   return s;
@@ -100,11 +99,13 @@ export function choose(data, state, i) {
   if (!choice) throw new GameError('That is not one of the choices.');
   const peak = find(data.mountains, s.climb.peakId, 'mountain');
   const effects = choice.effects ?? {};
+  const before = s.climb.odds;
   applyEffects(s, effects);
   s.climb.bonus += effects.odds ?? 0;
   s.lastResult = choice.result;
   s.climb.card = null;
   updateOdds(s, peak);
+  s.climb.lastChange = s.climb.odds - before;
   if (choice.turnBack) {
     finish(s, peak, 'turned-back', `You turned back on ${peak.name}. It was sensible. People will ask anyway.`);
   } else {
@@ -119,15 +120,16 @@ function updateOdds(s, peak) {
   s.climb.word = oddsWord(s.climb.odds);
 }
 
-// Deals the next card, or rolls the dice when there are none left.
+// Deals the next stage's card, or rolls the dice when there are none left.
 function advance(data, s, peak) {
-  if (s.climb.cardsLeft > 0) {
-    const context = { grade: peak.grade, season: s.climb.options.season, region: peak.region };
-    const card = drawCard(s, data.events, 'climb', context, s.climb.used);
+  const c = s.climb;
+  if (c.stage < c.stages) {
+    const context = { grade: peak.grade, season: c.options.season, setting: peak.setting, area: peak.area, peakId: peak.id };
+    const card = drawCard(s, data.events, 'climb', context, c.used);
     if (card) {
-      s.climb.cardsLeft -= 1;
-      s.climb.used.push(card.id);
-      s.climb.card = card;
+      c.stage += 1;
+      c.used.push(card.id);
+      c.card = card;
       return;
     }
   }
@@ -148,7 +150,7 @@ function resolve(s, peak) {
   } else if (canDie(peak.grade, s.climb.odds, s.climb.pressedOn) && random(s) < o.deathChance) {
     finish(s, peak, 'dead', `You did not come down from ${peak.name}. The rescue team did everything that could be done.`);
   } else if (roll - s.climb.odds > o.injuryMargin) {
-    finish(s, peak, 'injured', `You were hurt on ${peak.name}. The rest of the year belongs to a physiotherapist.`);
+    finish(s, peak, 'injured', `You were hurt on ${peak.name}. The next few months belong to a physiotherapist.`);
   } else {
     finish(s, peak, 'turned-back', `${peak.name} got the better of you. You walked down, which was the right direction.`);
   }
@@ -158,20 +160,18 @@ function finish(s, peak, outcome, text) {
   const b = CONFIG.body;
   const summit = outcome === 'summit';
   s.lastClimb = { peakId: peak.id, outcome, text, odds: s.climb.odds, cost: s.climb.cost };
-  if (summit) s.ticked.push(peak.id);
-  else s.failures[peak.id] = (s.failures[peak.id] ?? 0) + 1;
+  if (summit) {
+    s.ticked.push(peak.id);
+    if (s.goal === peak.id) s.goal = null;
+  } else s.failures[peak.id] = (s.failures[peak.id] ?? 0) + 1;
   addExperience(s, peak.grade * (summit ? b.summitExperiencePerGrade : b.failExperiencePerGrade));
   addFitness(s, peak.grade * b.climbFitnessPerGrade);
-  if (outcome === 'injured') {
-    addFitness(s, -randInt(s, ...CONFIG.outcome.injuryFitnessLoss));
-    s.weeks = 0;
-  }
+  if (outcome === 'injured') addFitness(s, -randInt(s, ...CONFIG.outcome.injuryFitnessLoss));
   s.climb = null;
   if (outcome === 'dead') {
     s.phase = 'dead';
-    s.yearOpen = false;
     s.death = { cause: 'mountain', peakId: peak.id, age: s.age };
   } else {
-    s.phase = 'year';
+    s.phase = 'hub';
   }
 }

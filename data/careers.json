@@ -12,7 +12,7 @@
     {"id": "procurement", "name": "Procurement officer", "needs": "degree", "pay": [31000, 38000, 46000, 56000], "freeWeeks": 5, "fitnessPerYear": -2, "blurb": "You buy things in quantities, after three quotes."},
     {"id": "software", "name": "Software developer", "needs": "degree", "pay": [34000, 45000, 56000, 68000], "freeWeeks": 4, "fitnessPerYear": -3, "blurb": "Well paid to sit very still."},
     {"id": "instructor", "name": "Outdoor instructor", "needs": "instructor-ticket", "pay": [22000, 25000, 28000, 31000], "freeWeeks": 7, "fitnessPerYear": 5, "blurb": "You say it is only a bit further. Often it is."},
-    {"id": "hostel-warden", "name": "Seasonal hostel warden", "needs": null, "pay": [15500, 16500, 17500, 18500], "freeWeeks": 14, "fitnessPerYear": 2, "blurb": "Bunks by summer, nothing at all by November."},
+    {"id": "hostel-warden", "name": "Seasonal hostel warden", "needs": null, "pay": [19500, 21000, 22000, 23000], "freeWeeks": 14, "fitnessPerYear": 2, "blurb": "Bunks by summer, nothing at all by November."},
     {"id": "postie", "name": "Postal worker", "needs": null, "pay": [23000, 24000, 25500, 27000], "freeWeeks": 5, "fitnessPerYear": 5, "minFitness": 45, "blurb": "Every hill on the round, six days a week, plus dogs."},
     {"id": "bus-driver", "name": "Bus driver", "needs": null, "pay": [25000, 26500, 28000, 29000], "freeWeeks": 5, "fitnessPerYear": -3, "blurb": "You leave on time and arrive in traffic."},
     {"id": "security", "name": "Night security guard", "needs": null, "pay": [21500, 22500, 23500, 25000], "freeWeeks": 7, "fitnessPerYear": -2, "blurb": "Twelve-hour nights guarding a car park, then long stretches off."},

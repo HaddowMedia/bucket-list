@@ -1,5 +1,5 @@
 import { CONFIG } from './config.js';
-import { clamp } from './util.js';
+import { clamp, find } from './util.js';
 
 export function fitnessCeiling(age) {
   const b = CONFIG.body;
@@ -11,6 +11,16 @@ export function fitnessCeiling(age) {
 
 export function addFitness(s, n) {
   s.fitness = Math.round(clamp(s.fitness + n, 0, fitnessCeiling(s.age)) * 10) / 10;
+}
+
+// A year of living: fitness drifts towards what job, home and lifestyle support.
+export function ageBody(data, s) {
+  const b = CONFIG.body;
+  const home = find(data.locations, s.location, 'place');
+  const resting = s.study || s.age >= CONFIG.life.retireAge;
+  const job = resting ? 0 : find(data.careers.careers, s.career, 'job').fitnessPerYear;
+  const level = b.baseLevel + job * b.perJobPoint + (home.hills ?? 0) * b.perHill + CONFIG.lifestyle[s.lifestyle].fitness;
+  addFitness(s, (Math.min(level, fitnessCeiling(s.age)) - s.fitness) * b.drift);
 }
 
 export function addExperience(s, n) {

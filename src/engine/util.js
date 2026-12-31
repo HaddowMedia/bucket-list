@@ -17,16 +17,15 @@ export function find(list, id, what) {
   return x;
 }
 
-// The year's actions are only open between beginYear and endYear, with no card waiting.
-export function assertYear(s) {
-  const why = yearBlocker(s);
+// Choices are only open in the hub.
+export function assertHub(s) {
+  const why = hubBlocker(s);
   if (why) throw new GameError(why);
 }
 
-export function yearBlocker(s) {
+export function hubBlocker(s) {
   if (s.phase === 'dead') return 'You are dead. This limits your options.';
   if (s.phase === 'event') return 'Deal with what has happened first.';
   if (s.phase === 'climb') return 'You are currently on a mountain.';
-  if (s.phase !== 'year' || !s.yearOpen) return 'The year has not started.';
   return null;
 }

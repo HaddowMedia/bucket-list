@@ -1,5 +1,6 @@
 // Birth, inheritance and the obituary.
 import { CONFIG } from './config.js';
+import { ledger, payYear } from './money.js';
 import { GameError, clone, find, pounds } from './util.js';
 import { pick, randInt, weighted } from './rng.js';
 
@@ -9,7 +10,11 @@ export function newLife(data, { seed, family } = {}) {
   const place = weighted(s, data.locations);
   const birth = weighted(s, data.births.filter((b) => b.places === 'any' || b.places.includes(place.id)));
   const cash = randInt(s, ...birth.cash);
-  const firstJobs = data.careers.careers.filter((c) => !c.needs && !c.minFitness);
+  // Nobody leaves home for a job that cannot pay for leaving home.
+  const openJobs = data.careers.careers.filter((c) => !c.needs && !c.minFitness);
+  const left = (c) => ledger(data, { age: CONFIG.life.startAge, cash: 0, location: place.id, career: c.id, careerYears: 0, study: null, lifestyle: 'steady', goal: null }).net;
+  const viable = openJobs.filter((c) => left(c) >= CONFIG.money.firstJobMargin);
+  const firstJobs = viable.length ? viable : [openJobs.reduce((a, b) => (left(b) > left(a) ? b : a))];
   const name = `${pick(s, CONFIG.names.first)} ${family?.surname ?? pick(s, CONFIG.names.last)}`;
   const inherited = family?.cash ?? 0;
   const own = `${pounds(cash)} and ${birth.item}`;
@@ -21,24 +26,26 @@ export function newLife(data, { seed, family } = {}) {
     text += ` ${family.from}, your ${family.relation === 'godchild' ? 'godparent' : "parent's sibling"}, has left you ${list}.`;
   }
 
-  return Object.assign(s, {
-    phase: 'birth',
+  Object.assign(s, {
+    phase: 'hub',
     name,
     age: CONFIG.life.startAge,
     birth: { id: birth.id, place: place.id, tier: birth.tier, cash, item: birth.item, text },
     location: place.id,
     cash: cash + inherited,
     fitness: birth.fitness,
-    experience: family ? CONFIG.heir.experience : 0,
+    experience: family?.experience ?? 0,
     education: birth.education,
     qualifications: [],
     kit: family?.kit ?? 0,
     career: pick(s, firstJobs).id,
     careerYears: 0,
     study: null,
+    lifestyle: 'steady',
+    goal: null,
     weeks: 0,
-    yearOpen: false,
-    trained: false,
+    unpaidUsed: 0,
+    trips: 0,
     moves: 0,
     ticked: [...(family?.ticked ?? [])],
     inherited: [...(family?.ticked ?? [])],
@@ -53,7 +60,11 @@ export function newLife(data, { seed, family } = {}) {
     lastResult: null,
     lastYear: null,
     death: null,
+    passed: null,
+    lastEventAge: 0,
   });
+  payYear(data, s);
+  return s;
 }
 
 export function newHeir(data, dead, { seed } = {}) {
@@ -69,6 +80,7 @@ export function newHeir(data, dead, { seed } = {}) {
       cash: Math.floor(Math.max(0, dead.cash) * h.cashShare),
       kit: Math.max(0, dead.kit - h.kitDrop),
       ticked: dead.ticked,
+      experience: Math.max(h.experience, Math.round(dead.experience * h.experienceShare)),
       generation: dead.generation + 1,
       ancestors: [...dead.ancestors, {
         name: dead.name, age: dead.death.age, ticks: dead.ticked.length - dead.inherited.length, cause: dead.death.cause,

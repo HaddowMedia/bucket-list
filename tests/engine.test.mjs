@@ -3,11 +3,23 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createEngine, CONFIG, GameError } from '../src/engine/index.js';
 import { canDie, computeOdds, oddsWord } from '../src/engine/climb.js';
+import { matches } from '../src/engine/cards.js';
 
 const load = (n) => JSON.parse(readFileSync(new URL(`../data/${n}.json`, import.meta.url)));
-const data = Object.fromEntries(['regions', 'mountains', 'locations', 'births', 'careers', 'events'].map((n) => [n, load(n)]));
-const engine = createEngine(data);
-const quiet = createEngine({ ...data, events: data.events.filter((e) => e.kind === 'climb') });
+const data = Object.fromEntries(['areas', 'mountains', 'locations', 'births', 'careers', 'events'].map((n) => [n, load(n)]));
+
+// Fixed cards, so the rules are tested rather than whatever the content says today.
+const climbCards = [1, 2, 3, 4].map((n) => ({
+  id: `test-${n}`, kind: 'climb', text: 'A test.', when: {},
+  choices: [
+    { label: 'Carry on', result: 'On.', effects: { odds: 2 } },
+    { label: 'Ignore it', result: 'On.', effects: { odds: -5 }, pressOn: true },
+    { label: 'Turn back', result: 'Down.', turnBack: true },
+  ],
+}));
+const lifeCard = { id: 'test-life', kind: 'life', text: 'Boiler.', when: {}, choices: [{ label: 'Pay', result: 'Paid.', effects: { cash: -100 } }] };
+const engine = createEngine({ ...data, events: [...climbCards, lifeCard] });
+const quiet = createEngine({ ...data, events: climbCards });
 
 const freeze = (o) => {
   if (o && typeof o === 'object') {
@@ -18,30 +30,24 @@ const freeze = (o) => {
 };
 freeze(data);
 
-// A healthy adult at the start of an uneventful year, with chosen overrides.
 const ready = (over = {}, seed = 1) => ({
-  ...quiet.beginYear(quiet.newLife({ seed })),
-  location: 'sheffield', cash: 10000, weeks: 10, fitness: 70, experience: 0, kit: 4, ...over,
+  ...quiet.newLife({ seed }),
+  location: 'sheffield', career: 'warehouse', cash: 10000, weeks: 4, fitness: 70, experience: 0, kit: 4, ...over,
 });
 
+const pick = (flag) => (card) => Math.max(0, card.choices.findIndex((c) => c[flag]));
 function playOut(s, choose = () => 0) {
-  while (s.phase === 'climb') s = engine.chooseClimbCard(s, choose(s.climb.card));
+  while (s.phase === 'climb') s = quiet.chooseClimbCard(s, choose(s.climb.card));
   return s;
 }
 
 function script(seed) {
   let s = engine.newLife({ seed });
-  for (let i = 0; i < 15 && s.phase !== 'dead'; i++) {
-    s = engine.beginYear(s);
+  for (let i = 0; i < 40 && s.phase !== 'dead'; i++) {
     if (s.phase === 'event') s = engine.chooseEvent(s, 0);
-    if (s.weeks) s = engine.train(s);
-    for (const p of data.mountains) {
-      if (!engine.peakQuote(s, p.id, { season: 'summer' }).blockers.length) {
-        s = playOut(engine.startClimb(s, p.id, { season: 'summer' }));
-        break;
-      }
-    }
-    if (s.phase !== 'dead') s = engine.endYear(s);
+    const goal = engine.suggestGoals(s).reach;
+    if (goal && engine.peakQuote(s, goal).affordable) s = playOut(engine.startClimb(s, goal));
+    else s = engine.liveYears(engine.setGoal(s, goal));
   }
   return s;
 }
@@ -52,89 +58,178 @@ test('same seed and actions give the same life', () => {
 });
 
 test('actions do not mutate their input', () => {
-  const born = freeze(engine.newLife({ seed: 3 }));
-  freeze(engine.beginYear(born));
-  const s = freeze(ready());
-  engine.train(s);
-  engine.overtime(s);
+  const s = freeze(ready({ kit: 0 }));
+  engine.suggestGoals(s);
+  engine.peakQuote(s, 'everest');
+  engine.liveYears(engine.setGoal(s, 'fuji'));
+  engine.setLifestyle(s, 'graft');
+  engine.buyKit(s, 1);
   engine.move(s, 'keswick');
-  engine.endYear(s);
-  engine.buyKit(freeze(ready({ kit: 0 })), 1);
   engine.startCourse(s, 'apprenticeship');
-  const climbing = freeze(engine.startClimb(s, 'ben-nevis'));
-  engine.chooseClimbCard(climbing, 0);
+  engine.changeCareer(s, 'care-assistant');
+  engine.chooseClimbCard(freeze(engine.startClimb(s, 'ben-nevis')), 0);
 });
 
-test('money: pay, tax, bills, interest and overtime', () => {
-  const s = quiet.newLife({ seed: 5 });
-  Object.assign(s, { career: 'electrician', location: 'glasgow', cash: -1000 });
-  const y = quiet.beginYear(s);
-  const pay = Math.round(28000 * 1.02);
-  const tax = Math.round((pay - 12000) * 0.25);
-  assert.deepEqual(y.lastYear, { pay, tax, rent: 6600, living: 9000, interest: 100, fee: 0, net: pay - tax - 6600 - 9000 - 100 });
-  assert.equal(y.cash, -1000 + y.lastYear.net);
-  assert.equal(engine.overtime(y).cash - y.cash, Math.round(pay * 0.025));
-});
-
-test('odds follow the formula, clamp and are worded', () => {
-  const s = { fitness: 50, experience: 0, kit: 0 };
-  const opts = { season: 'spring', route: 'standard', guide: false };
-  assert.equal(computeOdds(s, 1, opts), 70);
-  assert.equal(computeOdds(s, 1, { ...opts, season: 'summer' }), 75);
-  assert.equal(computeOdds(s, 1, { ...opts, season: 'winter' }), 70 - 12 - 12);
-  assert.equal(computeOdds(s, 3, opts), 70 - 38 - 24);
-  assert.equal(computeOdds({ ...s, fitness: 20, kit: 4 }, 1, { ...opts, route: 'safe', guide: true }), 93);
-  assert.equal(computeOdds(s, 5, { ...opts, season: 'winter' }), CONFIG.odds.min);
-  assert.equal(computeOdds({ fitness: 100, experience: 100, kit: 4 }, 1, opts), CONFIG.odds.max);
-  assert.deepEqual([80, 60, 40, 39].map(oddsWord), ['Likely', 'Fair', 'Risky', 'Daft']);
-});
-
-test('quote gives cost and weeks', () => {
-  const q = engine.peakQuote(ready(), 'ben-nevis', { route: 'safe', guide: true });
-  assert.equal(q.cost, CONFIG.climb.travel[q.distance] + 150 + 250);
-  assert.equal(q.weeks, 3);
-  assert.equal(engine.peakQuote(ready(), 'kinder-scout').distance, 0);
-});
-
-test('blockers stop the climb', () => {
-  const has = (s, peak, re, opts) => {
-    assert.ok(engine.peakQuote(s, peak, opts).blockers.some((b) => re.test(b)), String(re));
-    assert.throws(() => engine.startClimb(s, peak, opts), GameError);
-  };
-  has(ready({ ticked: ['pen-y-fan'] }), 'pen-y-fan', /Already ticked/);
-  has(ready({ weeks: 0 }), 'pen-y-fan', /free weeks/);
-  has(ready({ cash: -2001 }), 'pen-y-fan', /debt/);
-  has(ready(), 'inaccessible-pinnacle', /guide/);
-  assert.deepEqual(engine.peakQuote(ready({ experience: 60 }), 'inaccessible-pinnacle').blockers, []);
-  assert.throws(() => engine.train(engine.newLife({ seed: 1 })), /not started/);
-});
-
-test('a climb resolves to a recorded outcome, with the right number of cards', () => {
-  for (let seed = 1; seed <= 60; seed++) {
-    let s = engine.startClimb(ready({ experience: 70 }, seed), 'inaccessible-pinnacle', { guide: true });
-    let cards = 0;
-    const ids = [];
-    while (s.phase === 'climb' && !s.climb.card.choices.every((c) => c.turnBack)) {
-      ids.push(s.climb.card.id);
-      cards++;
-      s = engine.chooseClimbCard(s, 0);
-    }
-    assert.equal(cards, 4);
-    assert.equal(new Set(ids).size, 4);
-    assert.ok(['summit', 'turned-back', 'injured', 'dead'].includes(s.lastClimb.outcome));
-    assert.equal(s.ticked.includes('inaccessible-pinnacle'), s.lastClimb.outcome === 'summit');
-    assert.equal(s.climb, null);
+test('a new life starts in the hub, paid, with a first mountain ready', () => {
+  for (let seed = 1; seed <= 300; seed++) {
+    const s = engine.newLife({ seed });
+    assert.equal(s.phase, 'hub');
+    assert.equal(s.age, 18);
+    assert.equal(s.cash, s.birth.cash + s.lastYear.net);
+    const { reach, stretch, dream } = engine.suggestGoals(s);
+    const q = engine.peakQuote(s, reach);
+    assert.ok(q.affordable && q.odds >= 55, `seed ${seed}: ${reach} ${q.odds}`);
+    assert.equal(new Set([reach, stretch, dream]).size, 3);
+    assert.ok(data.mountains.find((m) => m.id === dream).grade >= 5);
   }
 });
 
+test('suggestions skip ticked peaks and run out', () => {
+  const all = data.mountains.map((m) => m.id);
+  const nearly = ready({ ticked: all.filter((id) => id !== 'everest') });
+  assert.deepEqual(Object.values(engine.suggestGoals(nearly)).filter(Boolean), ['everest']);
+  assert.deepEqual(engine.suggestGoals(ready({ ticked: all })), { reach: null, stretch: null, dream: null });
+});
+
+test('the price is list price, plus unpaid weeks, plus a guide', () => {
+  const s = ready();
+  const weekly = Math.round((s.lastYear.pay - s.lastYear.tax) / 52);
+  const q = engine.peakQuote(s, 'everest');
+  assert.equal(q.unpaid, (9 - 4) * weekly);
+  assert.equal(q.cost, 48000 + q.unpaid);
+  assert.equal(q.guideFee, 0);
+  assert.equal(q.guideIncluded, true);
+  assert.equal(engine.peakQuote(s, 'ben-nevis', { guide: true }).cost, 130 + CONFIG.climb.guideFee[2]);
+  assert.equal(q.affordable, false);
+  assert.ok(q.yearsToAfford > 1);
+  assert.equal(engine.peakQuote(ready({ career: 'kitchen-porter', location: 'kensington', cash: -5000 }), 'everest').yearsToAfford, null);
+});
+
+test('one expedition a year', () => {
+  const s = playOut(engine.startClimb(ready(), 'pen-y-fan'));
+  const q = engine.peakQuote(s, 'arthurs-seat');
+  assert.equal(q.affordable, false);
+  assert.equal(q.yearsToAfford, 1);
+  assert.throws(() => engine.startClimb(s, 'arthurs-seat'), /One expedition/);
+  const next = quiet.liveYears(quiet.setGoal(s, 'arthurs-seat'));
+  assert.equal(next.passed.reason, 'ready');
+  assert.equal(next.age, 19);
+});
+
+test('living the years stops when the goal is affordable, and reports what passed', () => {
+  const s = ready({ cash: 0 });
+  const q = quiet.peakQuote(s, 'kilimanjaro');
+  const after = quiet.liveYears(quiet.setGoal(s, 'kilimanjaro'));
+  assert.equal(after.passed.reason, 'ready');
+  assert.equal(after.passed.from, 18);
+  assert.equal(after.passed.to - 18, q.yearsToAfford);
+  assert.equal(after.passed.years.length, q.yearsToAfford);
+  assert.equal(after.passed.saved, after.cash);
+  assert.ok(quiet.peakQuote(after, 'kilimanjaro').affordable);
+  assert.equal(quiet.liveYears(s).passed.reason, 'limit');
+  assert.equal(quiet.liveYears(s, { years: 3 }).age, 21);
+});
+
+test('events interrupt, never two years running', () => {
+  let s = ready();
+  let last = -9;
+  let events = 0;
+  while (s.phase !== 'dead') {
+    s = engine.liveYears(s);
+    if (s.phase === 'event') {
+      assert.equal(s.passed.reason, 'event');
+      assert.ok(s.age - last >= 2);
+      last = s.age;
+      events++;
+      assert.throws(() => engine.liveYears(s), GameError);
+      s = engine.chooseEvent(s, 0);
+    }
+  }
+  assert.ok(events > 5);
+  assert.equal(s.passed.reason, 'dead');
+  assert.equal(engine.obituary(s).cause, 'old-age');
+});
+
+test('lifestyle trades money for fitness', () => {
+  const run = (style) => quiet.liveYears(quiet.setLifestyle(ready(), style), { years: 8 });
+  const [graft, steady, train] = ['graft', 'steady', 'train'].map(run);
+  assert.ok(graft.cash > steady.cash && steady.cash > train.cash);
+  assert.ok(graft.fitness < steady.fitness && steady.fitness < train.fitness);
+});
+
+test('pay, tax, bills, and retirement on a modest pension', () => {
+  const s = quiet.liveYears(ready({ career: 'electrician', location: 'glasgow', cash: 0 }), { years: 1 });
+  const pay = Math.round(28000 * 1.02);
+  assert.equal(s.lastYear.pay, pay);
+  assert.equal(s.lastYear.tax, Math.round((pay - 12000) * 0.25));
+  assert.equal(s.lastYear.rent, 6600);
+  assert.equal(s.cash, s.lastYear.net);
+  const old = quiet.liveYears(ready({ age: 66, career: 'doctor' }), { years: 1 });
+  assert.equal(old.lastYear.retired, true);
+  assert.ok(old.lastYear.pay < 60000);
+  assert.equal(old.weeks, CONFIG.climb.retiredWeeks);
+  assert.deepEqual(quiet.availableCareers(old), []);
+});
+
+test('money set aside for a mountain is not spilled', () => {
+  const s = ready({ cash: 55000 });
+  assert.ok(quiet.liveYears(s, { years: 1 }).lastYear.spill > 0);
+  assert.equal(quiet.liveYears(quiet.setGoal(s, 'everest'), { years: 1 }).lastYear.spill, 0);
+});
+
+test('odds follow grade, kit, season, guide and knees', () => {
+  const s = { fitness: 50, experience: 0, kit: 0, age: 18 };
+  assert.equal(computeOdds(s, 1), 75);
+  assert.equal(computeOdds(s, 1, { season: 'spring' }), 70);
+  assert.equal(computeOdds(s, 1, { season: 'winter' }), 70 - 12 - 12);
+  assert.equal(computeOdds(s, 1, { season: 'winter', seasonal: false }), 70);
+  assert.equal(computeOdds({ ...s, age: 65 }, 1), 65);
+  assert.equal(computeOdds(s, 6), CONFIG.odds.min);
+  assert.equal(computeOdds({ fitness: 100, experience: 100, kit: 4, age: 18 }, 1), CONFIG.odds.max);
+  assert.deepEqual([80, 60, 40, 39].map(oddsWord), ['Likely', 'Fair', 'Risky', 'Daft']);
+});
+
+test('a climb goes by stages and records an outcome', () => {
+  for (let seed = 1; seed <= 40; seed++) {
+    let s = engine.startClimb(ready({ experience: 70, cash: 90000 }, seed), 'everest');
+    assert.equal(s.climb.stages, CONFIG.climb.stages[6]);
+    let stage = 0;
+    while (s.phase === 'climb') {
+      assert.equal(s.climb.stage, ++stage);
+      const before = s.climb.odds;
+      const next = engine.chooseClimbCard(s, 0);
+      if (next.phase === 'climb') assert.equal(next.climb.lastChange, next.climb.odds - before);
+      s = next;
+    }
+    assert.equal(stage, CONFIG.climb.stages[6]);
+    assert.equal(s.phase === 'dead' ? 'dead' : 'hub', s.phase);
+    assert.equal(s.ticked.includes('everest'), s.lastClimb.outcome === 'summit');
+    assert.ok(s.lastClimb.cost >= 48000);
+  }
+});
+
+test('climbs work when no card fits', () => {
+  const bare = createEngine({ ...data, events: [] });
+  const s = bare.startClimb(ready(), 'ben-nevis');
+  assert.equal(s.phase, 'hub');
+  assert.ok(s.lastClimb.outcome);
+});
+
+test('cards match setting, area and mountain', () => {
+  const s = ready();
+  const context = { setting: 'ice', area: 'europe', peakId: 'eiger', grade: 5, season: 'summer' };
+  const card = (when) => ({ when });
+  assert.ok(matches(card({ setting: ['ice'], area: ['europe'], peak: ['eiger'] }), s, context));
+  assert.ok(!matches(card({ setting: ['jungle'] }), s, context));
+  assert.ok(!matches(card({ area: ['uk'] }), s, context));
+  assert.ok(!matches(card({ peak: ['k2'] }), s, context));
+});
+
 test('turning back is safe, costs the trip and teaches something', () => {
-  const before = ready();
-  let s = engine.startClimb(before, 'ben-nevis');
-  s = engine.chooseClimbCard(s, s.climb.card.choices.findIndex((c) => c.turnBack));
+  const s = playOut(engine.startClimb(ready(), 'ben-nevis'), pick('turnBack'));
   assert.equal(s.lastClimb.outcome, 'turned-back');
-  assert.equal(s.phase, 'year');
-  assert.ok(s.cash < before.cash);
-  assert.equal(s.experience, 3);
+  assert.equal(s.cash, 10000 - 130);
+  assert.equal(s.experience, 2);
   assert.equal(s.failures['ben-nevis'], 1);
 });
 
@@ -143,59 +238,57 @@ test('death needs grade 3+, odds under 40 and pressing on', () => {
   assert.equal(canDie(5, 40, true), false);
   assert.equal(canDie(5, 39, false), false);
   assert.equal(canDie(3, 39, true), true);
-  const press = (card) => {
-    const i = card.choices.findIndex((c) => c.pressOn);
-    return i < 0 ? 0 : i;
-  };
   let deaths = 0;
-  for (let seed = 1; seed <= 600; seed++) {
-    const low = playOut(engine.startClimb(ready({ fitness: 10, kit: 0 }, seed), 'liathach', { season: 'winter' }), press);
+  for (let seed = 1; seed <= 500; seed++) {
+    const low = playOut(engine.startClimb(ready({ fitness: 10, kit: 0 }, seed), 'eiger', { season: 'winter' }), pick('pressOn'));
     if (low.phase === 'dead') {
       deaths++;
-      assert.ok(low.lastClimb.odds < 40);
       assert.equal(engine.obituary(low).cause, 'mountain');
     }
-    const easy = playOut(engine.startClimb(ready({ fitness: 0, kit: 0 }, seed), 'snowdon', { season: 'winter' }), press);
+    const easy = playOut(engine.startClimb(ready({ fitness: 0, kit: 0 }, seed), 'snowdon', { season: 'winter' }), pick('pressOn'));
     assert.notEqual(easy.phase, 'dead');
-    const prepared = playOut(engine.startClimb(ready({ fitness: 100, experience: 100 }, seed), 'ben-nevis', { guide: true }), press);
-    assert.notEqual(prepared.phase, 'dead');
   }
   assert.ok(deaths > 0);
 });
 
+test('blockers and illegal actions', () => {
+  const s = ready({ ticked: ['pen-y-fan'] });
+  assert.match(engine.peakQuote(s, 'pen-y-fan').blockers[0], /Already ticked/);
+  assert.throws(() => engine.startClimb(s, 'pen-y-fan'), GameError);
+  assert.throws(() => engine.setGoal(s, 'pen-y-fan'), GameError);
+  assert.throws(() => engine.startClimb(ready({ cash: 0 }), 'ben-nevis'), /do not have it/);
+  assert.throws(() => engine.setLifestyle(s, 'nap'), GameError);
+});
+
 test('course leads to qualification and career', () => {
-  let s = ready({ education: 0, career: 'warehouse' });
-  assert.throws(() => engine.changeCareer(s, 'electrician'), GameError);
-  assert.throws(() => engine.startCourse(s, 'degree'), GameError);
+  let s = ready({ education: 0 });
+  assert.throws(() => quiet.changeCareer(s, 'electrician'), GameError);
+  assert.throws(() => quiet.startCourse(s, 'degree'), GameError);
   s = quiet.startCourse(s, 'apprenticeship');
   for (let i = 0; i < 3; i++) {
-    s = quiet.beginYear(quiet.endYear(s));
+    s = quiet.liveYears(s, { years: 1 });
     assert.equal(s.lastYear.pay, 15000);
-    assert.equal(s.weeks, 5);
   }
-  s = quiet.beginYear(quiet.endYear(s));
+  s = quiet.liveYears(s, { years: 1 });
   assert.equal(s.study, null);
-  assert.ok(s.qualifications.includes('electrical'));
-  assert.ok(quiet.availableCareers(s).some((c) => c.id === 'electrician'));
+  assert.ok(s.passed.notes.some((n) => /passed/.test(n)));
   assert.equal(quiet.changeCareer(s, 'electrician').career, 'electrician');
 });
 
-test('an heir inherits money, kit and the family list', () => {
-  const dead = { ...ready({ cash: 10000, kit: 3, ticked: ['snowdon'] }), phase: 'dead', death: { cause: 'old-age', age: 80 } };
+test('an heir inherits money, kit, experience and the family list', () => {
+  const dead = { ...ready({ cash: 10000, kit: 3, experience: 90, ticked: ['snowdon'] }), phase: 'dead', death: { cause: 'old-age', age: 80 } };
   const heir = engine.newHeir(dead, { seed: 9 });
-  assert.equal(heir.cash, heir.birth.cash + 6000);
+  assert.equal(heir.phase, 'hub');
+  assert.equal(heir.cash, heir.birth.cash + 6000 + heir.lastYear.net);
   assert.equal(heir.kit, 2);
-  assert.equal(heir.experience, 10);
-  assert.equal(heir.age, 18);
+  assert.equal(heir.experience, Math.round(90 * CONFIG.heir.experienceShare));
   assert.deepEqual(heir.ticked, ['snowdon']);
   assert.equal(heir.generation, 2);
   assert.equal(heir.ancestors.length, 1);
-  assert.ok(engine.peakQuote(heir, 'snowdon').blockers.some((b) => /ticked/.test(b)));
-  assert.equal(engine.newHeir({ ...dead, cash: -5000 }, { seed: 9 }).cash, heir.birth.cash);
 });
 
 test('a save round-trips mid-climb', () => {
-  const s = engine.startClimb(ready(), 'liathach');
+  const s = engine.startClimb(ready(), 'matterhorn', {});
   const loaded = JSON.parse(JSON.stringify(s));
   assert.deepEqual(loaded, s);
   assert.deepEqual(playOut(loaded), playOut(s));
@@ -203,39 +296,19 @@ test('a save round-trips mid-climb', () => {
 
 test('data references are all valid', () => {
   const ids = (list) => new Set(list.map((x) => x.id));
-  for (const list of [data.mountains, data.locations, data.births, data.events, data.careers.careers, data.careers.courses]) {
+  for (const list of [data.areas, data.mountains, data.locations, data.births, data.events, data.careers.careers, data.careers.courses]) {
     assert.equal(ids(list).size, list.length);
   }
-  const regions = ids(data.regions);
+  const areas = ids(data.areas);
   const places = ids(data.locations);
-  const careers = ids(data.careers.careers);
-  for (const r of data.regions) r.neighbours.forEach((n) => assert.ok(regions.has(n)));
-  for (const x of [...data.mountains, ...data.locations]) assert.ok(regions.has(x.region), x.id);
-  assert.equal(new Set(data.locations.map((l) => l.region)).size, regions.size);
+  const peaks = ids(data.mountains);
+  for (const m of data.mountains) assert.ok(areas.has(m.area) && CONFIG.odds.need[m.grade] !== undefined, m.id);
+  for (const l of data.locations) assert.ok(l.hills >= 0 && l.hills <= 3, l.id);
   for (const b of data.births) if (b.places !== 'any') b.places.forEach((p) => assert.ok(places.has(p), `${b.id} ${p}`));
   const grants = new Set(data.careers.courses.map((c) => c.grants));
   for (const c of data.careers.careers) assert.ok(c.needs === null || grants.has(c.needs), c.id);
   for (const e of data.events) {
-    e.when?.region?.forEach((r) => assert.ok(regions.has(r), e.id));
-    e.when?.career?.forEach((c) => assert.ok(careers.has(c), e.id));
-    e.when?.season?.forEach((x) => assert.ok(CONFIG.seasons.includes(x), e.id));
-    if (e.kind === 'climb' && (e.when?.maxGrade ?? 5) >= 3) assert.ok(e.choices.some((c) => c.turnBack), e.id);
+    e.when?.area?.forEach((a) => assert.ok(areas.has(a), e.id));
+    e.when?.peak?.forEach((p) => assert.ok(peaks.has(p), `${e.id} ${p}`));
   }
-});
-
-test('heir text matches the relationship, and obituaries omit beaten failures', () => {
-  const dead = { ...ready(), phase: 'dead', death: { age: 80, cause: 'old-age' }, ticked: ['pen-y-fan'], failures: { 'pen-y-fan': 3, tryfan: 1 } };
-  for (const seed of [0, 1, 2, 3]) {
-    const { relation, birth } = engine.newHeir(dead, { seed });
-    assert.equal(birth.text.includes(`Your parent was ${dead.name}`), relation === 'child');
-    assert.equal(birth.text.includes('Your parents'), relation !== 'child');
-  }
-  const { text } = engine.obituary(dead);
-  assert.ok(!text.includes('Pen y Fan defeated'));
-  assert.ok(text.includes('Tryfan defeated them once.'));
-});
-
-test('an ordinary 18-year-old has reasonable odds on a grade 1 walk', () => {
-  const s = ready({ fitness: 46, kit: 0 });
-  assert.ok(engine.peakQuote(s, 'pen-y-fan', { season: 'summer', route: 'standard', guide: false }).odds >= 60);
 });

@@ -6,15 +6,18 @@ import { weighted } from './rng.js';
 
 export function matches(card, s, context = {}) {
   const w = card.when ?? {};
-  const { grade, season, region = context.homeRegion } = context;
+  const { grade, season, setting, area, peakId, homeRegion } = context;
   if (card.once && s.seen.includes(card.id)) return false;
   if (w.minAge != null && s.age < w.minAge) return false;
   if (w.maxAge != null && s.age > w.maxAge) return false;
   if (w.minGrade != null && !(grade >= w.minGrade)) return false;
   if (w.maxGrade != null && !(grade <= w.maxGrade)) return false;
   if (w.season && !w.season.includes(season)) return false;
-  if (w.region && !w.region.includes(region)) return false;
-  if (w.career && !(!s.study && w.career.includes(s.career))) return false;
+  if (w.setting && !w.setting.includes(setting)) return false;
+  if (w.area && !w.area.includes(area)) return false;
+  if (w.peak && !w.peak.includes(peakId)) return false;
+  if (w.region && !w.region.includes(homeRegion)) return false;
+  if (w.career && !(!s.study && s.age < CONFIG.life.retireAge && w.career.includes(s.career))) return false;
   if (w.minCash != null && s.cash < w.minCash) return false;
   return true;
 }
@@ -23,7 +26,9 @@ export function matches(card, s, context = {}) {
 export function drawCard(s, events, kind, context, exclude = []) {
   const pool = events.filter((e) => e.kind === kind && !exclude.includes(e.id) && matches(e, s, context));
   if (!pool.length) return null;
-  const card = weighted(s, pool);
+  // Cards written for this mountain or this sort of ground come up more often than general ones.
+  const specific = (e) => (e.when?.peak ? 8 : e.when?.setting || e.when?.area ? 3 : 1);
+  const card = weighted(s, pool.map((e) => ({ e, weight: (e.weight ?? 1) * specific(e) }))).e;
   if (card.once) s.seen.push(card.id);
   return structuredClone({ id: card.id, text: card.text, choices: card.choices });
 }

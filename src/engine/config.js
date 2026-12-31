@@ -1,6 +1,6 @@
 // Every tunable number lives here. Keep docs/03-economy-balance.md in step.
 export const CONFIG = {
-  stateVersion: 1,
+  stateVersion: 2,
 
   life: {
     startAge: 18,
@@ -8,47 +8,63 @@ export const CONFIG = {
     deathBase: 0.001,
     deathGrowth: 1.105,
     certainDeathAge: 100,
-    eventChance: 0.6,
+    eventChance: 0.3,
+    eventGap: 2, // never two years running
+    retireAge: 67,
+    maxYearsPerPass: 10,
   },
 
   money: {
     taxRate: 0.25,
     taxFreeUpTo: 12000,
+    firstJobMargin: 1000,
     livingCosts: 9000,
-    overtimeShare: 0.025,
-    overtimeMin: 300,
+    creepFrom: 21000, // take-home above this is partly absorbed by a nicer life
+    creepShare: 0.7,
+    midlife: { from: 30, to: 60, extra: 2500 },
+    spillFrom: 44000, // savings above this attract roofs, cars and relatives...
+    earmarkMargin: 1.15, // ...unless set aside: the chosen mountain's price times this is safe
+    spillShare: 0.85,
+    pensionShare: 0.45,
+    pensionMin: 14800,
     debtInterest: 0.1,
-    climbDebtLimit: 2000,
     moveCost: 500,
     movesPerYear: 1,
     payStepYears: 4,
   },
 
+  lifestyle: {
+    graft: { payBonus: 0.12, cost: 0, fitness: -14 },
+    steady: { payBonus: 0, cost: 0, fitness: 0 },
+    train: { payBonus: 0, cost: 1500, fitness: 18 },
+  },
+
   climb: {
-    travel: [20, 80, 160, 260, 380], // by region graph distance
-    dailyCost: { 1: 30, 2: 60, 3: 150, 4: 220, 5: 400 },
-    guideFee: { 1: 250, 2: 250, 3: 250, 4: 450, 5: 900 },
-    weeks: { 1: 1, 2: 1, 3: 2, 4: 2, 5: 3 },
-    safeExtraWeeks: 1,
-    guideRequiredGrade: 5,
-    guideWaivedExperience: 60,
-    // [min, max] event cards per climb
-    cards: { 1: [0, 1], 2: [0, 1], 3: [2, 2], 4: [3, 3], 5: [4, 4] },
+    tripsPerYear: 1,
+    maxUnpaidWeeks: 8,
+    retiredWeeks: 30,
+    guideFee: { 1: 150, 2: 200, 3: 350, 4: 0, 5: 0, 6: 0 },
+    guideIncludedFrom: 4,
+    stages: { 1: 1, 2: 1, 3: 2, 4: 2, 5: 3, 6: 3 },
+    // Areas where the calendar season changes the odds.
+    seasonalAreas: ['uk', 'europe', 'north-america'],
   },
 
   odds: {
     base: 70,
     fitnessMid: 50,
-    fitnessWeight: 0.5,
+    fitnessWeight: 0.6,
     experienceWeight: 0.4,
-    need: { 1: 0, 2: 15, 3: 38, 4: 62, 5: 83 },
+    need: { 1: 0, 2: 6, 3: 24, 4: 55, 5: 82, 6: 100 },
     kitShort: -12,
     kitExtra: 3,
     season: { spring: 0, summer: 5, autumn: 0, winter: 0 },
     winterBase: 8,
     winterPerGrade: 4,
-    safeRoute: 10,
-    guide: 25,
+    guide: 20,
+    // Knees: experience cannot make up for birthdays.
+    kneesFrom: 55,
+    kneesPerYear: 1,
     min: 3,
     max: 97,
     words: [[80, 'Likely'], [60, 'Fair'], [40, 'Risky'], [0, 'Daft']],
@@ -66,10 +82,13 @@ export const CONFIG = {
     fitnessMax: 100,
     ceilingFullUntil: 30,
     declinePerYear: 0.9,
-    fastDeclineFrom: 60,
-    fastDeclinePerYear: 2,
-    untrainedDrift: -3,
-    trainGain: 8,
+    fastDeclineFrom: 55,
+    fastDeclinePerYear: 3,
+    // Fitness drifts towards a level set by job, home and lifestyle.
+    baseLevel: 52,
+    perJobPoint: 3,
+    perHill: 5,
+    drift: 0.35,
     climbFitnessPerGrade: 1,
     experienceMax: 100,
     summitExperiencePerGrade: 2,
@@ -82,10 +101,14 @@ export const CONFIG = {
     winterExtra: 1,
   },
 
+  // Suggested goals: years of saving that count as "within reach" and "a stretch".
+  goals: { reachYears: 2, reachOdds: 60, stretchYears: 8, stretchOdds: 40, horizon: 40 },
+
   heir: {
     cashShare: 0.6,
     kitDrop: 1,
     experience: 10,
+    experienceShare: 0.8, // brought up on the stories
     relations: ['child', 'godchild', "sibling's child"],
   },
 
@@ -95,5 +118,5 @@ export const CONFIG = {
   },
 
   seasons: ['spring', 'summer', 'autumn', 'winter'],
-  routes: ['standard', 'safe'],
+  lifestyles: ['graft', 'steady', 'train'],
 };
