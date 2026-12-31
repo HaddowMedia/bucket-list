@@ -25,3 +25,9 @@
 
 ## UI
 Paper background #f3ead7, ink #22303a, accent rust #b5482a, moss #56704a. Railway-poster headings (system condensed/slab stack, no web font downloads). Buttons at least 48px tall. A tick is a hand-drawn stamp. Text contrast 4.5:1 or better. Respect reduced motion.
+
+## Generator notes
+- Views are automatic; `tools/peak-views.json` pins a hand-picked viewpoint where the automatic one is weak. Check every unpinned peak on a contact sheet.
+- Terrain data smooths sharp summits by up to 60 m. Small rock features missing from it (the Inaccessible Pinnacle's blade) are drawn by hand. Foreground lochs and walls are decorative.
+- Known limits: skies and foregrounds repeat (add variety before 200); flat moors such as Kinder Scout look plain.
+- Credits screen must attribute the elevation data (Terrain Tiles on AWS and its source providers).
