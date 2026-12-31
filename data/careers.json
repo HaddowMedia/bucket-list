@@ -11,12 +11,28 @@
     {"id": "teacher", "name": "Teacher", "needs": "degree", "pay": [30000, 36000, 42000, 48000], "freeWeeks": 8, "fitnessPerYear": 0, "blurb": "Long holidays, all of them at peak prices."},
     {"id": "procurement", "name": "Procurement officer", "needs": "degree", "pay": [31000, 38000, 46000, 56000], "freeWeeks": 5, "fitnessPerYear": -2, "blurb": "You buy things in quantities, after three quotes."},
     {"id": "software", "name": "Software developer", "needs": "degree", "pay": [34000, 45000, 56000, 68000], "freeWeeks": 4, "fitnessPerYear": -3, "blurb": "Well paid to sit very still."},
-    {"id": "instructor", "name": "Outdoor instructor", "needs": "instructor-ticket", "pay": [22000, 25000, 28000, 31000], "freeWeeks": 7, "fitnessPerYear": 5, "blurb": "You say it is only a bit further. Often it is."}
+    {"id": "instructor", "name": "Outdoor instructor", "needs": "instructor-ticket", "pay": [22000, 25000, 28000, 31000], "freeWeeks": 7, "fitnessPerYear": 5, "blurb": "You say it is only a bit further. Often it is."},
+    {"id": "hostel-warden", "name": "Seasonal hostel warden", "needs": null, "pay": [15500, 16500, 17500, 18500], "freeWeeks": 14, "fitnessPerYear": 2, "blurb": "Bunks by summer, nothing at all by November."},
+    {"id": "postie", "name": "Postal worker", "needs": null, "pay": [23000, 24000, 25500, 27000], "freeWeeks": 5, "fitnessPerYear": 5, "minFitness": 45, "blurb": "Every hill on the round, six days a week, plus dogs."},
+    {"id": "bus-driver", "name": "Bus driver", "needs": null, "pay": [25000, 26500, 28000, 29000], "freeWeeks": 5, "fitnessPerYear": -3, "blurb": "You leave on time and arrive in traffic."},
+    {"id": "security", "name": "Night security guard", "needs": null, "pay": [21500, 22500, 23500, 25000], "freeWeeks": 7, "fitnessPerYear": -2, "blurb": "Twelve-hour nights guarding a car park, then long stretches off."},
+    {"id": "hgv-driver", "name": "Lorry driver", "needs": "hgv", "pay": [30000, 33000, 36000, 39000], "freeWeeks": 4, "fitnessPerYear": -3, "blurb": "You see every hill in Britain from a lay-by."},
+    {"id": "rope-access", "name": "Rope access technician", "needs": "rope-ticket", "pay": [26000, 30000, 34000, 38000], "freeWeeks": 9, "fitnessPerYear": 3, "minFitness": 55, "blurb": "You paint bridges from underneath, in rotations."},
+    {"id": "turbine-tech", "name": "Wind turbine technician", "needs": "electrical", "pay": [33000, 38000, 43000, 48000], "freeWeeks": 6, "fitnessPerYear": 2, "minFitness": 45, "blurb": "Eighty-metre ladder. There is a lift, when it works."},
+    {"id": "ranger", "name": "Countryside ranger", "needs": "countryside", "pay": [22000, 24000, 26500, 29000], "freeWeeks": 6, "fitnessPerYear": 5, "minFitness": 40, "blurb": "Guardian of a valley, with a budget for one gate."},
+    {"id": "forester", "name": "Forestry worker", "needs": "countryside", "pay": [23500, 26000, 28000, 31000], "freeWeeks": 5, "fitnessPerYear": 5, "minFitness": 55, "blurb": "You plant trees that someone else will complain about."},
+    {"id": "civil-servant", "name": "Civil servant", "needs": "degree", "pay": [29000, 33000, 38000, 44000], "freeWeeks": 7, "fitnessPerYear": -2, "blurb": "Flexitime, a lanyard and a minister with a new idea."},
+    {"id": "doctor", "name": "Doctor", "needs": "medicine", "pay": [38000, 58000, 75000, 98000], "freeWeeks": 5, "fitnessPerYear": -2, "blurb": "Very well paid, eventually, and rostered over every bank holiday."},
+    {"id": "mountain-guide", "name": "Mountain guide", "needs": "instructor-ticket", "pay": [24000, 29000, 34000, 39000], "freeWeeks": 8, "fitnessPerYear": 4, "minFitness": 60, "blurb": "Paid to be calm on ledges. The calm is billed separately."}
   ],
   "courses": [
     {"id": "apprenticeship", "name": "Electrical apprenticeship", "years": 3, "cost": 0, "needsEducation": 0, "grants": "electrical", "freeWeeks": 5, "income": 15000, "blurb": "Three years of holding the torch."},
     {"id": "outdoor-ticket", "name": "Instructor qualifications", "years": 1, "cost": 2400, "needsEducation": 0, "grants": "instructor-ticket", "freeWeeks": 8, "income": 12000, "blurb": "Certificates proving you can be lost in charge of others."},
     {"id": "nursing-degree", "name": "Nursing degree", "years": 3, "cost": 3000, "needsEducation": 1, "grants": "nursing", "freeWeeks": 6, "income": 12000, "blurb": "Lectures, placements, and placements about placements."},
-    {"id": "degree", "name": "University degree", "years": 3, "cost": 9000, "needsEducation": 2, "grants": "degree", "freeWeeks": 9, "income": 11000, "blurb": "Three years, a large loan and a view on cheese."}
+    {"id": "degree", "name": "University degree", "years": 3, "cost": 9000, "needsEducation": 2, "grants": "degree", "freeWeeks": 9, "income": 11000, "blurb": "Three years, a large loan and a view on cheese."},
+    {"id": "hgv-licence", "name": "Lorry licence", "years": 1, "cost": 2800, "needsEducation": 0, "grants": "hgv", "freeWeeks": 5, "income": 14000, "blurb": "Theory, practical and a great deal of reversing."},
+    {"id": "rope-course", "name": "Rope access ticket", "years": 1, "cost": 1800, "needsEducation": 0, "grants": "rope-ticket", "freeWeeks": 7, "income": 13000, "blurb": "A week on ropes, then months logging hours to prove it."},
+    {"id": "countryside-diploma", "name": "Countryside management diploma", "years": 2, "cost": 2000, "needsEducation": 1, "grants": "countryside", "freeWeeks": 9, "income": 11500, "blurb": "Drainage, law and the correct way to greet a farmer."},
+    {"id": "medicine-degree", "name": "Medical degree", "years": 5, "cost": 24000, "needsEducation": 2, "grants": "medicine", "freeWeeks": 6, "income": 11000, "blurb": "Five years, then the training begins."}
   ]
 }
