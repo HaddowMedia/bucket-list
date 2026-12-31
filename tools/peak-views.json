@@ -1,13 +1,13 @@
 {
-  "pen-y-fan": { "bearing": 350, "distance": 3500, "time": "dawn" },
-  "kinder-scout": { "bearing": 270, "distance": 2500, "span": 1900 },
-  "cuilcagh": { "bearing": 30, "distance": 3500 },
-  "snowdon": { "bearing": 90, "distance": 3000 },
-  "slieve-donard": { "bearing": 20, "distance": 4500 },
-  "ben-nevis": { "bearing": 340, "distance": 3500 },
-  "helvellyn": { "bearing": 115, "distance": 2500, "foreground": "loch" },
-  "suilven": { "bearing": 300, "distance": 4500, "foreground": "loch", "time": "dusk" },
-  "tryfan": { "bearing": 20, "distance": 2500, "time": "noon", "foreground": "wall" },
-  "liathach": { "bearing": 170, "distance": 5000, "time": "noon" },
-  "inaccessible-pinnacle": { "bearing": 205, "distance": 700, "span": 650, "below": 40, "time": "dusk", "foreground": "moor", "noSnow": true, "blade": { "length": 60, "height": 32 } }
+  "pen-y-fan": {"bearing": 350, "distance": 3500},
+  "kinder-scout": {"bearing": 270, "distance": 2500, "span": 1900},
+  "cuilcagh": {"bearing": 30, "distance": 3500},
+  "snowdon": {"bearing": 90, "distance": 3000},
+  "slieve-donard": {"bearing": 20, "distance": 4500},
+  "ben-nevis": {"bearing": 340, "distance": 3500},
+  "helvellyn": {"bearing": 115, "distance": 2500},
+  "suilven": {"bearing": 300, "distance": 4500, "time": "dusk"},
+  "tryfan": {"bearing": 20, "distance": 2500},
+  "liathach": {"bearing": 170, "distance": 5000},
+  "inaccessible-pinnacle": {"bearing": 205, "distance": 700, "span": 650, "below": 40, "time": "dusk", "foreground": "moor", "noSnow": true, "blade": {"length": 60, "height": 32}}
 }

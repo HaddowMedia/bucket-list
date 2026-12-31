@@ -7,7 +7,7 @@
 - Output `assets/peaks/<id>.svg`, viewBox 0 0 400 300, under 25 KB, no text, no external references.
 - 5-8 depth layers, distant ones paler (haze). Real facets lit from one side: light and shadow planes on the main peak, so it reads as a mountain and not a wiggly line.
 - Snow cap as an accent above about 900m in Scotland, not everywhere.
-- Variety by peak, seeded from id: time of day (dawn, noon, dusk, overcast, moonlit), foreground (loch, moor, pines, drystone wall), sun position.
+- Variety by peak, seeded from id: time of day (dawn, noon, dusk, overcast, moonlit), sky, foreground ground cover (grass, heather, bracken, boulders, scree, wall), sun position. Water only where the terrain has it.
 
 ## Palette by region
 | Region | Leaning |
@@ -29,7 +29,8 @@ Paper background #f3ead7, ink #22303a, accent rust #b5482a, moss #56704a. Railwa
 ## Generator notes
 - Views are automatic; `tools/peak-views.json` pins a hand-picked viewpoint where the automatic one is weak. Check every unpinned peak on a contact sheet.
 - Terrain data smooths sharp summits by up to 60 m. Small rock features missing from it (the Inaccessible Pinnacle's blade) are drawn by hand. Foreground must not mislead: see the owner rule below.
-- Known limits: skies and foregrounds repeat (add variety before 200); flat moors such as Kinder Scout look plain.
+- Workflow: `node tools/render-peaks.mjs [ids]`, `node tools/check-unique.mjs`, `node tools/contact-sheet.cjs <outDir>`. Fix a clash with `variant` or `bearing` in `peak-views.json`.
+- One vertical scale (1.25) for all peaks. Known limits: tarns under 1.5 ha are omitted; flat moors look plain, as they do in life.
 - Credits screen must attribute the elevation data (Terrain Tiles on AWS and its source providers).
 
 ## Owner rule (2026-12-31): every image unique and accurate

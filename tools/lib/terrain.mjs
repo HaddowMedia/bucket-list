@@ -11,8 +11,8 @@ const CACHE = join(ROOT, '.cache', 'terrarium');
 const BASE = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium';
 const run = promisify(execFile);
 
-export const NEAR = { z: 12, radius: 6500 };   // about 20 m per pixel
-export const FAR = { z: 10, radius: 28000 };   // about 80 m per pixel
+export const NEAR = { z: 12, radius: 6500, spike: 40 };   // about 20 m per pixel
+export const FAR = { z: 10, radius: 28000, spike: 60 };   // about 80 m per pixel
 
 const M_PER_DEG = 111320;
 const worldX = (lon, z) => (lon + 180) / 360 * 256 * 2 ** z;
@@ -87,6 +87,22 @@ function decodePng(buf) {
   return { width, height, channels, px };
 }
 
+/** The source data has a few needles and pits a cell or two wide; pull them back to their surroundings. */
+function despike(h, W, H, limit) {
+  const around = [-W - 1, -W, -W + 1, -1, 1, W - 1, W, W + 1];
+  for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) {
+    const i = y * W + x, v = h[i];
+    let high = -Infinity, next = -Infinity, low = Infinity, nextLow = Infinity;
+    for (const o of around) {
+      const n = h[i + o];
+      if (n > high) { next = high; high = n; } else if (n > next) next = n;
+      if (n < low) { nextLow = low; low = n; } else if (n < nextLow) nextLow = n;
+    }
+    if (v > next + limit) h[i] = next;
+    else if (v < nextLow - limit) h[i] = nextLow;
+  }
+}
+
 /** Height grid around a peak, addressed in metres east/north of the peak's coordinates. */
 export function loadGrid(peak, level) {
   const r = tileRange(peak, level), W = (r.x1 - r.x0 + 1) * 256, H = (r.y1 - r.y0 + 1) * 256;
@@ -99,17 +115,21 @@ export function loadGrid(peak, level) {
       h[(oy + y) * W + ox + x] = Math.max(0, px[i] * 256 + px[i + 1] + px[i + 2] / 256 - 32768);
     }
   }
+  despike(h, W, H, level.spike);
   const cos = Math.cos(peak.lat * Math.PI / 180);
   const pxPerM = 256 * 2 ** level.z / (360 * M_PER_DEG * cos);
   // pixel centres sit at +0.5
   const cx = worldX(peak.lon, level.z) - r.x0 * 256 - 0.5, cy = worldY(peak.lat, level.z) - r.y0 * 256 - 0.5;
+  const cell = (east, north) => ({
+    x: Math.min(W - 1.001, Math.max(0, cx + east * pxPerM)),
+    y: Math.min(H - 1.001, Math.max(0, cy - north * pxPerM)),
+  });
   const at = (east, north) => {
-    const x = Math.min(W - 1.001, Math.max(0, cx + east * pxPerM));
-    const y = Math.min(H - 1.001, Math.max(0, cy - north * pxPerM));
+    const { x, y } = cell(east, north);
     const xi = x | 0, yi = y | 0, fx = x - xi, fy = y - yi, i = yi * W + xi;
     return (h[i] * (1 - fx) + h[i + 1] * fx) * (1 - fy) + (h[i + W] * (1 - fx) + h[i + W + 1] * fx) * fy;
   };
-  return { at, pixel: 1 / pxPerM, W, H, h };
+  return { at, cell, pixel: 1 / pxPerM, W, H, h };
 }
 
 export const toLatLon = (peak, east, north) => ({
