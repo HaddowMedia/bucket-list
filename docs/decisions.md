@@ -30,5 +30,12 @@
 - **Life events are news with one button** (default): cash-only choices always had an obvious answer.
 - **Grade 6 closes at 54** (default, from balancing), so Everest needs early commitment.
 
+## 2027-01-01, after third play test
+- **Owner:** small-nuisance barriers are "lame", especially on easy mountains; keep for serious challenges, as a quick time event, not a decision. A cutaway after each mountain ("since Arthur's Seat you've worked...", life events) instead of straight to three choices. A random face for everyone: 10 faces, eyes, mouths, noses; not cartoony.
+- **Challenges from grade 4, timing skill, a slip costs a year** (default). Still no luck and no failing to reach the top.
+- **Two ordinary years after every mountain** (default); preparation years cut to match, so easy mountains are "Now".
+- **Life events move into the cutaway** (default): no taps.
+- **Hair, skin tone and ageing added to the faces** (default), so they look like people.
+
 ## Open for the owner (default in use)
 Number of peaks: 60. Era: modern. Next chapter: undecided. Monetisation: none. Name: *Bucket List*.

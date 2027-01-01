@@ -1,19 +1,21 @@
-# Game design (v3: money and years, nothing else)
+# Game design (v4: money and years, a life in between, a test at the top)
 **Pitch:** You are born somewhere in the UK, to someone, with something. You have one life to climb the world's most famous mountains. Every mountain costs **money** and **years**.
 
 **Owner feedback that shaped v3:** no risk or chance in the barriers; far too many factors; at most one gear option, only when needed. **Before adding any number, stat or option to the screen, take one away.**
 
 ## The only rules
 1. **Money.** Your job saves a fixed amount a year. A mountain has a price.
-2. **Years.** Going for a mountain takes the longer of (a) saving up, (b) its preparation time. One number is shown.
+2. **Years.** Two years of ordinary life pass after every mountain. Hard mountains also need preparation, or saving up (whichever is longer): one number, or "Now".
 3. **Gear.** One purchase, once, for life. Needed from grade 4. Offered only on a mountain that needs it.
 4. **Work up to it.** From grade 3, a mountain unlocks after 2 climbs of the grade below (or harder). Said in plain words: "Do 2 more hikes first".
 5. **Too old.** Harder grades close with age. Said plainly: "Too late for this one. It closed at 54."
 
-**No odds, dice, failure, injury, fitness, experience, season, guide, kit levels, lifestyle or mountain deaths.** If you go, you get there. The question is what it costs you. The only surprise in life is which event turns up, and when you die (old age).
+**No odds, dice, failure, injury, fitness, experience, season, guide, kit levels, lifestyle or mountain deaths.** If you go, you get there. The question is what it costs you. The only surprises are what life brings between mountains, and when you die (old age). The one test is the player's own timing on serious mountains.
 
 ## Flow
-Title -> Birth -> Hub -> tap a mountain -> **Go: £2,900 · 3 years** -> years run by -> (barrier) -> summit stamp -> Hub ... -> Obituary -> Heir or New life
+Title -> Birth (with portrait) -> Hub -> mountain -> Go -> [cutaway, if years are needed] -> [challenge, grade 4+] -> **summit, full screen** -> **cutaway: "Since Arthur's Seat"** -> Hub ... -> Obituary -> Heir or New life
+
+The three choices never appear on the summit screen. A life happens in between.
 
 ### Hub
 Age, money, ticks. Three picture cards: **Within reach**, **A stretch**, **The dream**, each with exactly two numbers: price and years. Below: All mountains, Passport, Work.
@@ -21,11 +23,18 @@ Age, money, ticks. Three picture cards: **Within reach**, **A stretch**, **The d
 ### Mountain
 Picture, one line of text, price, years, one button. If gear is missing, the button's price includes it, with one line: "Includes climbing gear, £1,500. Yours for life." Locked or too late: one plain sentence instead of the button.
 
-### Barrier
-Grade 3 and up: exactly one per climb. A short story moment with two buttons, **each showing its exact cost**: pay money, or lose a year. Both reach the summit. No hidden effects. Grades 1-2: no barrier, straight to the summit.
+### Challenge (serious mountains only, grade 4+)
+Grades 1-3 go straight to the summit. Nothing silly stands in the way of Arthur's Seat.
+One real, named difficulty ("The Hinterstoisser Traverse. One rope, no way back.") and a short test of timing played on the mountain's own picture:
+- **Timing** (rock, ice, ridges): a marker sweeps; tap when it is inside the band.
+- **Breath** (altitude, snow): hold to breathe in, let go inside the band.
+Moves: grade 4: 2, grade 5: 3, grade 6: 4, each a little quicker. **A slip costs a year**, then you carry on from there. You always reach the top. It is skill, not luck; no dice. Takes 5-12 seconds.
 
-### Life events
-About one every five years while the years run. One button showing the exact money gained or lost: news, not a decision (with only money at stake, two buttons always had a right answer). Then the years carry on by themselves.
+### Cutaway (after every mountain, and while preparing)
+A quiet page between mountains. Portrait, a little older. "Since Arthur's Seat", ages from and to, then 2-4 short lines appearing one by one: what the work was like, what life did (some with money, shown exactly), a birthday that matters, and what was saved. One button. No decisions. This is where the story and the jokes live.
+
+### Portrait
+Everyone born has a face: 10 face shapes, 10 pairs of eyes, 10 noses, 10 mouths, drawn at random, plus hair and skin tone. **Not cartoonish:** realistic proportions, painted in the same flat-plane travel-poster shading. Hair greys and lines arrive with age. Heirs inherit some features. Shown at birth, in cutaways, and in the obituary.
 
 ### Work
 One list of jobs: name, what it saves a year, and what it takes to get it ("Now" or "3 years' training, £9,000"). One tap. No separate study, housing or kit screens.

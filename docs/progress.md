@@ -1,11 +1,12 @@
 # Progress
-v1 rejected as slow. v2 (world, odds) live but judged too complicated. Building **v3: money and years only**.
+v1 slow, v2 complicated, v3 (money and years) live. Building **v4: life between mountains, timing challenges, portraits**.
 
-- [x] v3 design
-- [x] Engine v3 and balance
-- [x] Barrier and life cards rewritten
-- [x] UI v3
-- [x] Release
+- [x] v4 design
+- [ ] Engine and balance
+- [ ] Words: challenges, work lines, life lines
+- [ ] Portraits
+- [ ] Screens
+- [ ] Release
 
 Live: http://haddowmedia.co.uk/bucket-list/ (offline install needs HTTPS)
 

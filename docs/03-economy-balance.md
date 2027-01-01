@@ -2,7 +2,7 @@
 Numbers live in `src/engine/config.js`; keep in step.
 
 ## Targets
-- A life = 8-12 minutes, under 120 taps; first summit within 4 taps
+- A life = 8-13 minutes, under 150 taps (not counting challenge taps); first summit within 4 taps
 - 20-28 of 60 ticks in a natural life; a grade 6 in about a third of lives; Everest possible for anyone who aims for it from their twenties in an ordinary job, at the cost of many other mountains
 - All 60 in one life: never. A family line finishes in 3-4 generations
 - Poorest births reach at least 65% of the richest's ticks
