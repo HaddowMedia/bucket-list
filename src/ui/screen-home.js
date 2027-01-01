@@ -1,5 +1,6 @@
-// Title, birth, the hub and credits.
-import { html, money, plural, picture, face, stamp, topbar, years } from './dom.js';
+// Title, the graveside, the hub and credits.
+import { CONFIG } from '../engine/index.js';
+import { html, money, plural, picture, face, graveside as scene, stamp, topbar, years, kind, jobDeal } from './dom.js';
 
 const find = (list, id) => list.find((x) => x.id === id);
 
@@ -18,54 +19,103 @@ export function title({ data, s, best }) {
       <button class="btn quiet" data-act="go" data-arg="credits">Credits</button>
     </div>
     ${best.lives ? html`<p class="best">Best life: ${plural(best.ticks, 'mountain')}, by ${best.name}.</p>` : ''}
-    <p class="version">Version 4</p>
+    <p class="version">Version 5</p>
   </main>`;
 }
 
-export function birth({ s }) {
-  return html`<main class="birth">
-    <article class="postcard">
-      ${face(s.look, s.age, 'big')}
-      <h1 tabindex="-1">${s.name}</h1>
-      <p class="lead">${s.birth.text}</p>
-    </article>
-    <div class="actions dock"><button class="btn primary" data-act="begin">Start climbing</button></div>
+// Every life starts here.
+export function graveside({ s }) {
+  const { stones, text } = s.origin;
+  let seed = 0;
+  for (const ch of s.name) seed = (seed * 31 + ch.charCodeAt(0)) | 0;
+  return html`<main class="graveside">
+    <div class="open">${scene(s.look, stones, Math.abs(seed))}</div>
+    <div class="who">${face(s.look, s.age, 'small')}<h1 tabindex="-1">${s.name}<small>Age ${s.age}</small></h1></div>
+    <p class="parents">${text}</p>
+    <p class="left"><b>${money(s.cash)}</b> ${stones.length > 1 ? 'and all the money they had' : 'after tax'}</p>
+    <div class="actions dock"><button class="btn primary" data-act="begin">${s.promise ? 'Carry on' : 'Begin'}</button></div>
   </main>`;
 }
 
-const LABELS = { reach: 'Within reach', stretch: 'A stretch', dream: 'The dream' };
+// The second page of the opening: the one they never got to.
+export function vow({ data, s }) {
+  const promise = find(data.mountains, s.promise);
+  return html`<main class="graveside vow">
+    <div class="open">${picture(promise.id, promise.name, { eager: true })}</div>
+    <p class="kicker">The mountain they never climbed</p>
+    <h1 tabindex="-1">${promise.name}</h1>
+    <p class="parents">${s.origin.promiseText}</p>
+    <div class="actions dock"><button class="btn primary" data-act="begin">Begin</button></div>
+  </main>`;
+}
 
-function card({ data, s, engine }, slot, id) {
-  const peak = find(data.mountains, id);
-  const q = engine.quote(s, id);
-  return html`<button class="goal ${slot}" data-act="peak" data-arg="${id}">
-    ${picture(id, '', { eager: true })}
-    <span class="goaltag">${LABELS[slot]}</span>
-    <span class="goalinfo"><b>${peak.name}</b>
-      ${q.status === 'ok'
-        ? html`<span><span>${money(q.cost)}</span><span>${years(q.years)}</span></span>`
-        : html`<small>${q.reason}</small>`}</span>
-  </button>`;
+const kinds = (n, name) => `${n} ${name}${n === 1 ? '' : 's'}`;
+
+// Where the life is heading, and the next thing to do about it.
+function promise({ data, s, engine }) {
+  if (!s.goal) return '';
+  const path = engine.path(s);
+  const peak = find(data.mountains, path.peakId);
+  const now = path.steps.find((step) => step.done < step.need);
+  return html`<section class="promise">
+    <button class="goalname" data-act="peak" data-arg="${peak.id}">
+      <span>${path.from !== 'parents' ? 'Your goal' : s.origin.stones.length > 1 ? 'Your parents’ mountain' : 'Your parent’s mountain'}</span><b>${peak.name}</b></button>
+    <ol class="ladder">${path.steps.map((step) => html`<li class="${step.done >= step.need ? 'done' : step === now ? 'now' : ''}"><span>${kinds(step.need, step.kind)}${
+      step.done >= step.need ? ' ✓' : step === now ? ` (${step.done} of ${step.need})` : ''}</span></li>`)}
+      <li class="top ${now || path.status === 'none' ? '' : 'now'}"><span>${peak.name} ${money(path.cost)}${path.closes ? `, before ${path.closes}` : ''}</span></li></ol>
+    <p class="next">${path.next}</p>
+  </section>`;
+}
+
+const when = (q, cash) => (q.years === 0 ? 'Ready now' : `${q.cost > cash ? 'Save' : 'Prepare'} for ${years(q.years)}`);
+
+function climbRow({ data, s }, { peakId, quote: q, step }) {
+  const peak = find(data.mountains, peakId);
+  const goal = s.goal && find(data.mountains, s.goal.peakId);
+  return html`<li><button class="row goal" data-act="peak" data-arg="${peakId}">
+    <span class="thumb">${picture(peakId, '', { eager: true })}</span>
+    <span class="rowtext"><b>${peak.name}</b>
+      <span>${kind(peak)} · <strong>${money(q.cost)}</strong></span>
+      ${q.status === 'ok' ? html`<span class="${q.years ? 'wait' : 'ready'}">${when(q, s.cash)}</span>` : html`<span class="closed">${q.reason}</span>`}
+      ${!step || !goal ? '' : html`<em>${goal.id === peakId ? (s.goal.from === 'parents' ? 'This is the promise' : 'This is your goal') : `A step towards ${goal.name}`}</em>`}
+    </span></button></li>`;
+}
+
+function earn({ s, engine }) {
+  const current = engine.jobs(s).find((j) => j.current);
+  if (s.age >= CONFIG.money.retireAge) return html`<p class="retired">Retired. The pension saves you ${money(current.saves)} a year.</p>`;
+  const better = engine.suggestJobs(s);
+  return html`<section class="earn">
+    <h2>Earn more</h2>
+    <p>Now: ${current.name}. You save ${money(current.saves)} a year.</p>
+    ${better.length ? html`<ul>${better.map((j) => html`<li><button class="offer" data-act="jobpage" data-arg="${j.id}">
+      <b>${j.name}</b><span>${jobDeal(j, j.gain)}</span></button></li>`)}</ul>` : html`<p class="fine">No better job is worth the training now.</p>`}
+  </section>`;
 }
 
 export function hub(ctx) {
   const { data, s, engine, note } = ctx;
   const goals = engine.suggestGoals(s);
-  const slots = ['reach', 'stretch', 'dream'].filter((k) => goals[k]);
   const done = s.ticked.length === data.mountains.length;
   const stuck = !done && !data.mountains.some((m) => engine.quote(s, m.id).status === 'ok');
   return html`<main class="hub">
     <header class="hubhead">
-      <h1 tabindex="-1">Age ${s.age}</h1><p>${money(s.cash)}</p><p>${s.ticked.length} ticked</p>
+      <h1 tabindex="-1">What next?</h1>
+      <p><span>Age <b>${s.age}</b></span> <span><b>${money(s.cash)}</b></span> <span><b>${s.ticked.length}</b> ticked</span></p>
     </header>
     ${note ? html`<p class="result" role="status">${note}</p>` : ''}
-    <div class="goals">${slots.map((k) => card(ctx, k, goals[k]))}
-      ${done ? html`<p class="lead">Every mountain is ticked. You may now live as other people do.</p>` : ''}</div>
-    ${stuck ? html`<button class="btn primary" data-act="rest">Nothing is open. Wait a year</button>` : ''}
+    ${promise(ctx)}
+    <section class="climb">
+      <h2>Climb</h2>
+      ${done ? html`<p class="lead">Every mountain is ticked. You may now live as other people do.</p>`
+        : html`<ul>${goals.map((g) => climbRow(ctx, g))}</ul>`}
+      ${stuck ? html`<button class="btn primary" data-act="rest">Nothing is open. Wait a year</button>` : ''}
+    </section>
+    ${earn(ctx)}
     <nav class="nav">
       <button data-act="go" data-arg="peaks">All mountains</button>
+      <button data-act="go" data-arg="work">All jobs</button>
       <button data-act="go" data-arg="passport">Passport</button>
-      <button data-act="go" data-arg="work">Work</button>
     </nav>
   </main>`;
 }

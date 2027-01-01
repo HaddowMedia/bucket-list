@@ -86,6 +86,15 @@ const CLOTH = [
 ];
 const BACK = ['#8ca6ae', '#cdb992', '#99a588', '#c2a097', '#8491ab', '#d9cba9', '#a9bcb4'];
 
+// shared with graves.js, so the same person keeps the same colouring
+export const SKINS = SKIN;
+export const hairTones = (si, ci) => si > 4 && ci > 2 ? [HAIR[1], ['#2f2321', '#483532', '#1f1617'], HAIR[0]][ci - 3] : HAIR[ci];
+export const clothOf = look => {
+  const v = k => Math.abs(Math.trunc(Number((look || {})[k])) || 0);
+  const coat = CLOTH[(v('face') + v('eyes') * 3 + v('mouth') + v('hairColour')) % CLOTH.length];
+  return { coat: coat[0], scarf: CLOTH[(CLOTH.indexOf(coat) + 2 + v('nose') % 2) % CLOTH.length] };
+};
+
 const n = v => Math.round(v * 10) / 10;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -132,7 +141,7 @@ export function portrait(look, age) {
   const grey = clamp((A - 44) / 31, 0, 1);
   const greyed = c => grey < .5 ? mix(c, '#8e8a8a', grey * 1.7) : mix(mix(c, '#8e8a8a', .85), '#e4dfd5', (grey - .5) * 2);
   // deep skin: the red and blond choices become dark browns and black
-  const pal = si > 4 && ci > 2 ? [HAIR[1], ['#2f2321', '#483532', '#1f1617'], HAIR[0]][ci - 3] : HAIR[ci];
+  const pal = hairTones(si, ci);
   const [hb, hl, hd] = pal.map((c, i) => grey ? mix(greyed(c), ['#000000', '#ffffff', '#3a3440'][i], grey * [0, .08, .14][i]) : c);
   const browC = mix(mix(pal[2], greyed(pal[2]), .65), base, ci > 3 && si < 5 ? .16 : .1);
   const brow = si > 3 ? mix(browC, '#140c0d', (si - 3) * .17) : browC;

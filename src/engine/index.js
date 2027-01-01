@@ -1,5 +1,6 @@
 // The game rules. Pure functions over plain JSON state: no DOM, no clock, no Math.random.
-import { suggest } from './goals.js';
+import { path } from './goal.js';
+import { suggestGoals, suggestJobs } from './goals.js';
 import * as life from './life.js';
 import { quote } from './rules.js';
 import * as trip from './trip.js';
@@ -11,7 +12,9 @@ export function createEngine(data) {
   return {
     newLife: (options) => life.newLife(data, options),
     newHeir: (deadState, options) => life.newHeir(data, deadState, options),
-    suggestGoals: (s) => suggest(data, s),
+    suggestGoals: (s) => suggestGoals(data, s),
+    suggestJobs: (s) => suggestJobs(data, s),
+    path: (s) => path(data, s),
     quote: (s, peakId) => quote(data, s, peakId),
     go: (s, peakId) => trip.go(data, s, peakId),
     finishChallenge: (s, slips) => trip.finishChallenge(data, s, slips),

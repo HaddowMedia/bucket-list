@@ -1,8 +1,8 @@
 // Saving and loading. Nothing here may stop the game loading. Older saves are left alone.
 import { CONFIG } from '../engine/index.js';
 
-const SAVE = 'bucketlist.save.v4';
-const BEST = 'bucketlist.best.v4';
+const SAVE = 'bucketlist.save.v5';
+const BEST = 'bucketlist.best.v5';
 
 function read(key) {
   try {
@@ -32,9 +32,11 @@ function validState(s, data) {
   return s && s.version === CONFIG.stateVersion
     && ['hub', 'cutaway', 'challenge', 'summit', 'dead'].includes(s.phase)
     && ['rng', 'age', 'cash', 'deathAge'].every((k) => num(s[k]))
-    && typeof s.name === 'string' && typeof s.birth?.text === 'string'
+    && typeof s.name === 'string'
     && s.look && ['face', 'eyes', 'nose', 'mouth', 'hair', 'skin', 'hairColour'].every((k) => num(s.look[k]))
     && has(data.locations, s.location) && job(s.career)
+    && Array.isArray(s.origin?.stones) && typeof s.origin.text === 'string'
+    && (s.promise == null || peak(s.promise)) && (s.goal == null || peak(s.goal.peakId))
     && ['ticked', 'inherited'].every((k) => Array.isArray(s[k]) && s[k].every(peak))
     && (s.phase !== 'cutaway' || cutaway(s.cutaway))
     && (s.phase !== 'challenge' || (peak(s.challenge?.peakId) && ['timing', 'breath'].includes(s.challenge.kind) && num(s.challenge.moves) && typeof s.challenge.text === 'string'))

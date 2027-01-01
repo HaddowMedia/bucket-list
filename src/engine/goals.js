@@ -1,6 +1,8 @@
-// The three mountains put in front of the player.
+// What to do next: three mountains and up to two better jobs.
 import { CONFIG } from './config.js';
-import { climbsNeeded, quote } from './rules.js';
+import { path } from './goal.js';
+import { quote } from './rules.js';
+import { jobs } from './trip.js';
 
 // A stable number in [0, 1) per life and mountain, so suggestions vary between lives but do not flicker.
 function flavour(seed, id) {
@@ -10,59 +12,96 @@ function flavour(seed, id) {
   return ((h ^ (h >>> 13)) >>> 0) / 4294967296;
 }
 
-export function suggest(data, s) {
+export function suggestGoals(data, s) {
+  const way = path(data, s);
+  const todo = way.steps.find((step) => step.done < step.need);
+  const goalGrade = data.mountains.find((m) => m.id === way.peakId)?.grade;
+  const isStep = (m) => m.id === way.peakId || Boolean(todo && m.grade >= todo.grade && m.grade < goalGrade);
+
   const done = data.mountains.filter((m) => s.ticked.includes(m.id));
   const share = (key, value) => done.filter((m) => m[key] === value).length / Math.max(1, done.length);
-  // The hardest grade already open: climbing there is what opens the next one.
-  const top = [6, 5, 4, 3, 2].find((g) => !climbsNeeded(data, s, g));
-  const stepping = (m) => (m.grade === top && top < 6 && climbsNeeded(data, s, top + 1) ? 1 : 0);
-
   const all = data.mountains
     .filter((m) => !s.ticked.includes(m.id))
     .map((peak) => ({
       peak,
       q: quote(data, s, peak.id),
-      luck: flavour(s.seed, peak.id),
+      luck: flavour(s.seed + done.length, peak.id),
       variety: 4 * share('area', peak.area) + 3 * share('setting', peak.setting),
     }));
 
   const used = [];
-  const pick = (filters, score) => {
+  const take = (filters, score) => {
     for (const filter of filters) {
-      const pool = all.filter((c) => !used.includes(c) && filter(c));
+      const pool = all.filter((c) => c.q.status === 'ok' && !used.includes(c) && filter(c));
       if (!pool.length) continue;
-      const best = pool.reduce((a, b) => (score(b) > score(a) ? b : a));
-      used.push(best);
-      return best.peak.id;
+      used.push(pool.reduce((a, b) => (score(b) > score(a) ? b : a)));
+      return;
     }
-    return null;
   };
+  const apart = (c) => (used.some((u) => u.peak.area === c.peak.area) ? 3 : 0);
+  const saving = (c) => Math.log(c.q.cost);
 
-  // The dream: a famous giant there is still time for. It stays put until climbed or out of reach.
-  const stillTime = (c) => c.q.status === 'ok' || (c.q.status === 'locked' && s.age + Math.max(7 * (c.peak.grade - top), c.q.years) < CONFIG.climb.closes[c.peak.grade]);
-  const famous = (c) => CONFIG.dreams[c.peak.id];
-  const dream = pick(
-    [(c) => famous(c) && stillTime(c), (c) => c.peak.grade >= 5 && stillTime(c), (c) => stillTime(c) && c.q.status === 'locked', stillTime],
-    (c) => (famous(c) ? c.luck ** (1 / famous(c)) : c.peak.grade + c.luck),
+  // First, the way forward: the promise itself once it is open, or else the quickest rung.
+  take(
+    [(c) => c.peak.id === way.peakId, (c) => isStep(c.peak)],
+    (c) => -3 * c.q.years - saving(c) - c.variety + 3 * c.luck,
   );
-
-  const startable = (c) => c.q.status === 'ok';
-  const near = (c) => used.some((u) => u.peak.area === c.peak.area);
-  const first = !done.length;
-  const reach = pick(
+  // Then something close at hand, the first time one everybody has heard of.
+  take(
     [
-      // The first mountain is one everybody has heard of, and close.
-      ...(first ? [(c) => startable(c) && c.peak.area === 'uk' && c.q.years === 0] : []),
-      (c) => startable(c) && c.q.years <= 2,
-      startable,
+      ...(done.length ? [] : [(c) => c.peak.area === 'uk' && c.q.years === 0]),
+      (c) => c.q.years <= 2,
+      () => true,
     ],
-    (c) => 1.5 * c.peak.grade + 3 * stepping(c) - 2 * c.q.years - c.variety - (near(c) ? 2 : 0) + 5 * c.luck,
+    (c) => c.peak.grade - 2 * c.q.years - c.variety - apart(c) + 5 * c.luck,
   );
-  const stretch = pick(
-    [(c) => startable(c) && c.q.years >= 1 && c.q.years <= 8, startable],
-    (c) => 2 * c.peak.grade + Math.log(c.peak.price) + 2 * stepping(c) - 0.7 * c.q.years - c.variety - (near(c) ? 2 : 0) + 4 * c.luck,
+  // And something to look at twice.
+  take(
+    [(c) => c.q.years >= 1 && c.q.years <= 8, () => true],
+    (c) => c.peak.grade + saving(c) - 0.7 * c.q.years - c.variety - apart(c) + 5 * c.luck,
   );
+  while (used.length < 3) {
+    const before = used.length;
+    take([() => true], (c) => -c.q.years + c.luck);
+    if (used.length === before) break;
+  }
 
-  // Late in life there may be only one left. It is not a dream any more, just next.
-  return reach ? { reach, stretch, dream } : { reach: dream, stretch: null, dream: null };
+  return used.map((c) => ({ peakId: c.peak.id, quote: c.q, step: isStep(c.peak) }));
+}
+
+// What the promise still costs: the cheapest way up the ladder, then the mountain.
+function stillToPay(data, s) {
+  const way = path(data, s);
+  if (!way.peakId) return 0;
+  const ladder = way.steps.reduce((sum, step) => sum + data.mountains
+    .filter((m) => m.grade === step.grade && !s.ticked.includes(m.id))
+    .map((m) => m.price).sort((a, b) => a - b).slice(0, step.need - step.done)
+    .reduce((n, price) => n + price, 0), 0);
+  return ladder + way.cost;
+}
+
+// Better jobs whose training pays for itself before retirement, the one that gets to the promise soonest first.
+export function suggestJobs(data, s) {
+  const { retireAge } = CONFIG.money;
+  if (s.age >= retireAge) return [];
+  const all = jobs(data, s);
+  const now = all.find((j) => j.current).saves;
+  const due = stillToPay(data, s);
+  const worth = all
+    .map((j) => {
+      const gain = j.saves - now;
+      const earning = retireAge - s.age - j.years;
+      // Years until the money for the promise is there: saving for the course, training, then saving on.
+      const wait = Math.max(0, j.cost - s.cash) / now;
+      const ready = wait + j.years + Math.max(0, due - (s.cash + wait * now - j.cost)) / j.saves;
+      return { ...j, gain, ready, net: gain * Math.min(earning, 20) - j.cost - j.years * now };
+    })
+    .filter((j) => !j.current && j.gain > 0 && j.net > 0);
+  const soonest = (a, b) => a.ready - b.ready || b.gain - a.gain;
+  const first = worth.sort(soonest)[0];
+  // The second is a different bargain: less training if the first is long, more money if it is short.
+  const other = worth.filter((j) => j !== first);
+  const quicker = other.filter((j) => j.years < first?.years).sort(soonest)[0];
+  const richer = other.filter((j) => j.gain > first?.gain).sort(soonest)[0];
+  return [first, quicker ?? richer ?? other[0]].filter(Boolean).map(({ net, ready, ...job }) => job);
 }

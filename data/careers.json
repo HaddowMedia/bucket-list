@@ -1,10 +1,10 @@
 {
   "careers": [
-    {"id": "warehouse", "name": "Warehouse picker", "pay": 23500, "training": null, "blurb": "Twelve miles a shift, none of them scenic."},
-    {"id": "care-assistant", "name": "Care assistant", "pay": 22500, "training": null, "blurb": "Essential work, priced as though optional."},
-    {"id": "call-centre", "name": "Call centre agent", "pay": 23000, "training": null, "blurb": "Your call is important. You are the one saying so."},
+    {"id": "warehouse", "name": "Warehouse picker", "pay": 24000, "training": null, "blurb": "Twelve miles a shift, none of them scenic."},
+    {"id": "care-assistant", "name": "Care assistant", "pay": 23500, "training": null, "blurb": "Essential work, priced as though optional."},
+    {"id": "call-centre", "name": "Call centre agent", "pay": 23800, "training": null, "blurb": "Your call is important. You are the one saying so."},
     {"id": "delivery", "name": "Delivery driver", "pay": 24500, "training": null, "blurb": "Paid per parcel in everything but name."},
-    {"id": "bus-driver", "name": "Bus driver", "pay": 26500, "training": null, "blurb": "You leave on time and arrive in traffic."},
+    {"id": "bus-driver", "name": "Bus driver", "pay": 25500, "training": null, "blurb": "You leave on time and arrive in traffic."},
     {"id": "hgv-driver", "name": "Lorry driver", "pay": 33000, "training": {"years": 1, "cost": 2800, "note": "Theory, practical and a great deal of reversing."}, "blurb": "You see every hill in Britain from a lay-by."},
     {"id": "electrician", "name": "Electrician", "pay": 36000, "training": {"years": 3, "cost": 0, "note": "Three years of holding the torch."}, "blurb": "Sucks teeth professionally at other electricians."},
     {"id": "nurse", "name": "Nurse", "pay": 37000, "training": {"years": 3, "cost": 3000, "note": "Lectures, placements, and placements about placements."}, "blurb": "A pay rise is under review. It has been for some time."},
@@ -13,6 +13,6 @@
     {"id": "turbine-tech", "name": "Wind turbine technician", "pay": 42000, "training": {"years": 3, "cost": 5000, "note": "Electrics, heights and a certificate for each."}, "blurb": "Eighty-metre ladder. There is a lift, when it works."},
     {"id": "software", "name": "Software developer", "pay": 50000, "training": {"years": 3, "cost": 9000, "note": "Three years, a large loan and a view on cheese."}, "blurb": "Well paid to sit very still."},
     {"id": "train-driver", "name": "Train driver", "pay": 55000, "training": {"years": 2, "cost": 6000, "note": "Two years of signals, and a waiting list before that."}, "blurb": "You know why it is delayed. You are not saying."},
-    {"id": "doctor", "name": "Doctor", "pay": 72000, "training": {"years": 7, "cost": 20000, "note": "Five years, then the training begins."}, "blurb": "Very well paid, eventually, and rostered over every bank holiday."}
+    {"id": "doctor", "name": "Doctor", "pay": 66000, "training": {"years": 7, "cost": 20000, "note": "Five years, then the training begins."}, "blurb": "Very well paid, eventually, and rostered over every bank holiday."}
   ]
 }

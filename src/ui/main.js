@@ -1,6 +1,6 @@
 // Loads the data, holds the one game, routes between screens and runs actions.
 import { createEngine, GameError } from '../engine/index.js';
-import { html, setPortrait } from './dom.js';
+import { html, setGraves, setPortrait } from './dom.js';
 import { clearGame, loadBest, loadGame, recordLife, saveGame } from './store.js';
 import * as home from './screen-home.js';
 import * as list from './screen-peaks.js';
@@ -11,16 +11,16 @@ const app = document.getElementById('app');
 const toastBox = document.getElementById('toast');
 const dialog = document.getElementById('confirm');
 const SCREENS = {
-  title: home.title, credits: home.credits, birth: home.birth, hub: home.hub, cutaway: admin.cutaway,
+  title: home.title, credits: home.credits, graveside: home.graveside, vow: home.vow, hub: home.hub, cutaway: admin.cutaway,
   challenge: hill.challenge, summit: hill.summit, peaks: list.peaks, peak: list.peak, passport: list.passport,
-  work: admin.work, obituary: admin.obituary,
+  work: admin.work, job: admin.job, obituary: admin.obituary,
 };
 const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
 
 let engine;
 let data;
 let s = null; // engine state
-let ui = {}; // saved alongside it: whether the birth card is showing
+let ui = {}; // saved alongside it: whether the graveside is showing
 let view = { name: 'title', arg: null };
 let stopChallenge = null; // ends the test of timing in progress; its progress is never saved
 let note = ''; // said once, on the next screen
@@ -43,9 +43,11 @@ function screenName() {
   if (!s) return 'title';
   if (s.phase === 'dead') return 'obituary';
   if (s.phase !== 'hub') return s.phase; // cutaway, challenge, summit
-  if (ui.birth) return 'birth';
+  if (ui.graves) return 'graveside';
+  if (ui.vow) return 'vow';
+  if (view.name === 'job' && !data.careers.careers.some((c) => c.id === view.arg)) return 'hub';
   if (view.name === 'peak' && !peakById(view.arg)) return 'hub';
-  return ['peaks', 'peak', 'passport', 'work'].includes(view.name) ? view.name : 'hub';
+  return ['peaks', 'peak', 'passport', 'work', 'job'].includes(view.name) ? view.name : 'hub';
 }
 
 // The picture says where its own summit is, when it knows.
@@ -82,7 +84,7 @@ function countAge() {
 
 function render() {
   const name = screenName();
-  const key = `${name}:${name === 'peak' ? view.arg : ''}`;
+  const key = `${name}:${name === 'peak' || name === 'job' ? view.arg : ''}`;
   const same = key === shown;
   // A challenge in progress is left alone.
   if (same && name === 'challenge') return;
@@ -195,7 +197,7 @@ function swap(name, arg = null) {
 
 function beginLife(state) {
   s = state;
-  ui = { birth: true };
+  ui = { graves: true };
   note = '';
   shown = '';
   filters = noFilters();
@@ -230,9 +232,9 @@ const actions = {
   reborn: () => beginLife(engine.newLife({ seed: seed() })),
   heir: () => beginLife(engine.newHeir(s, { seed: seed() })),
   begin() {
-    ui = {};
+    ui = ui.graves && s.promise ? { vow: true } : {};
     save();
-    swap('hub');
+    swap(ui.vow ? 'vow' : 'hub');
   },
   peak(id) {
     note = '';
@@ -249,12 +251,17 @@ const actions = {
       render();
     }
   },
-  job(id) {
-    const next = engine.takeJob(s, id);
+  jobpage(id) {
+    note = '';
+    go('job', id);
+  },
+  take() {
+    const next = engine.takeJob(s, view.arg);
+    advance(next);
     if (next.phase === 'hub') {
-      commit(next);
+      note = `You are now a ${jobName(next.career).toLowerCase()}.`;
       render();
-    } else advance(next);
+    }
   },
   rest() {
     const next = engine.restYear(s);
@@ -302,7 +309,7 @@ app.addEventListener('click', async (event) => {
   if (!button || button.disabled || dialog.open) return;
   const { act, arg } = button.dataset;
   // A double tap on one page must not also press the button on the next.
-  if (act === 'carry-on' && performance.now() - turnedAt < 350) return;
+  if (['carry-on', 'begin', 'take'].includes(act) && performance.now() - turnedAt < 350) return;
   try {
     await actions[act]?.(arg);
   } catch (error) {
@@ -339,12 +346,15 @@ async function boot() {
     if (!res.ok) throw new Error(`${name}.json: ${res.status}`);
     return res.json();
   };
-  const names = ['areas', 'mountains', 'locations', 'births', 'careers', 'events'];
+  const names = ['areas', 'mountains', 'locations', 'births', 'careers', 'events', 'promises'];
   const loaded = await Promise.all(names.map(json));
   data = Object.fromEntries(names.map((n, i) => [n, loaded[i]]));
   engine = createEngine(data);
   // The game is playable without faces.
-  await import('./portrait.js').then((m) => setPortrait(m.portrait)).catch(() => {});
+  await Promise.all([
+    import('./portrait.js').then((m) => setPortrait(m.portrait)),
+    import('./graves.js').then((m) => setGraves(m.graves)),
+  ].map((p) => p.catch(() => {})));
 
   const { game, corrupt } = loadGame(data);
   if (game) ({ state: s, ui } = game);

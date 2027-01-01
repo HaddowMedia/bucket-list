@@ -1,5 +1,6 @@
 // Birth, inheritance and the obituary.
 import { CONFIG } from './config.js';
+import { choosePeak } from './goal.js';
 import { GameError, clone, find, pounds } from './util.js';
 import { pick, randInt, random, weighted } from './rng.js';
 
@@ -22,66 +23,87 @@ function face(s, family) {
   }));
 }
 
-export function newLife(data, { seed, family } = {}) {
-  if (!Number.isFinite(seed)) throw new GameError('A new life needs a seed.');
-  const s = { version: CONFIG.stateVersion, seed, rng: seed | 0 };
-  const place = weighted(s, data.locations);
+const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
+// Two parents, both gone: who they were and what they left.
+function fromParents(data, s, place) {
   const birth = weighted(s, data.births.filter((b) => b.places === 'any' || b.places.includes(place.id)));
   const cash = randInt(s, ...birth.cash);
-  const name = `${pick(s, CONFIG.names.first)} ${family?.surname ?? pick(s, CONFIG.names.last)}`;
-  const own = `${pounds(cash)} and ${birth.item}`;
-  const inherited = family?.cash ?? 0;
-  const list = inherited > 0 ? `${pounds(inherited)} after tax, and a list` : 'no money, and a list';
-  let text = `You were born in ${place.name}. Your parents ${birth.parents}. They have left you ${own}.`;
-  if (family?.relation === 'child') {
-    text = `You were born in ${place.name}. Your parent was ${family.from}, who has left you ${list}. The other side of the family has contributed ${own}.`;
-  } else if (family) {
-    text += ` ${family.from}, your ${family.relation === 'godchild' ? 'godparent' : "parent's sibling"}, has left you ${list}.`;
-  }
+  const surname = pick(s, CONFIG.names.last);
+  const first = pick(s, CONFIG.names.parents);
+  const second = pick(s, CONFIG.names.parents.filter((n) => n !== first));
+  const line = pick(s, CONFIG.epitaphs);
+  const other = pick(s, CONFIG.epitaphs.filter((l) => l !== line));
+  return {
+    surname, cash, taken: [first, second],
+    birth: { id: birth.id, place: place.id, tier: birth.tier, cash, item: birth.item },
+    stones: [{ name: `${first} ${surname}`, line }, { name: `${second} ${surname}`, line: other }],
+    text: `${first} and ${second} ${birth.parents.replace('{place}', place.name)} They left you ${birth.item}.`,
+  };
+}
 
-  return Object.assign(s, {
+// One parent: the life just played.
+function fromDead(data, dead) {
+  const place = find(data.locations, dead.location, 'place');
+  const cash = Math.floor(dead.cash * CONFIG.heir.cashShare);
+  const climbed = dead.ticked.length - dead.inherited.length;
+  return {
+    surname: dead.name.split(' ').slice(1).join(' '), cash, taken: [dead.name.split(' ')[0]],
+    birth: { ...dead.birth, place: place.id, cash, item: null },
+    stones: [{ name: dead.name, line: `Climbed ${plural(climbed, 'mountain')}` }],
+    text: `You are the child of ${dead.name}, who brought you up in ${place.name}. `
+      + `They left you ${dead.gear ? 'their climbing gear and ' : ''}a list with ${plural(dead.ticked.length, 'mountain')} on it.`,
+  };
+}
+
+function begin(data, seed, dead) {
+  if (!Number.isFinite(seed)) throw new GameError('A new life needs a seed.');
+  const s = { version: CONFIG.stateVersion, seed, rng: seed | 0 };
+  const from = dead ? fromDead(data, dead) : fromParents(data, s, weighted(s, data.locations));
+  const name = `${pick(s, CONFIG.names.first.filter((n) => !from.taken.includes(n)))} ${from.surname}`;
+
+  Object.assign(s, {
     phase: 'hub',
     name,
     age: CONFIG.startAge,
     deathAge: lifespan(s),
-    birth: { id: birth.id, place: place.id, tier: birth.tier, cash, item: birth.item, text },
-    location: place.id,
-    cash: cash + inherited,
+    birth: from.birth,
+    location: from.birth.place,
+    cash: from.cash,
     career: pick(s, data.careers.careers.filter((c) => !c.training)).id,
     trained: [],
-    gear: family?.gear ?? false,
-    ticked: [...(family?.ticked ?? [])],
-    inherited: [...(family?.ticked ?? [])],
+    gear: dead?.gear ?? false,
+    ticked: [...(dead?.ticked ?? [])],
+    inherited: [...(dead?.ticked ?? [])],
     seen: [],
-    look: face(s, family?.look),
+    look: face(s, dead?.look),
     trip: null,
     challenge: null,
     summit: null,
     cutaway: null,
     death: null,
-    generation: family?.generation ?? 1,
-    ancestors: clone(family?.ancestors ?? []),
-    relation: family?.relation ?? null,
+    generation: (dead?.generation ?? 0) + 1,
+    ancestors: dead ? [...clone(dead.ancestors), { name: dead.name, age: dead.death.age, ticks: dead.ticked.length - dead.inherited.length }] : [],
+    relation: dead ? 'child' : null,
   });
+
+  // An unclimbed promise passes down; otherwise there is a new one.
+  const kept = dead?.promise && !s.ticked.includes(dead.promise) ? dead.promise : null;
+  s.promise = kept ?? choosePeak(data, s);
+  s.goal = s.promise && { peakId: s.promise, from: 'parents' };
+  const lines = data.promises?.[s.promise]?.[dead ? 'child' : 'parents'];
+  s.origin = {
+    kind: dead ? 'heir' : 'parents', stones: from.stones, place: from.birth.place, text: from.text,
+    promiseText: lines?.length ? pick(s, lines) : '',
+  };
+  return s;
 }
+
+export const newLife = (data, { seed } = {}) => begin(data, seed);
 
 export function newHeir(data, dead, { seed } = {}) {
   if (dead.phase !== 'dead') throw new GameError('Inheritance usually waits for a death.');
-  const h = CONFIG.heir;
-  return newLife(data, {
-    seed,
-    family: {
-      from: dead.name,
-      relation: h.relations[Math.abs(seed | 0) % h.relations.length],
-      surname: dead.name.split(' ').slice(1).join(' '),
-      cash: Math.floor(dead.cash * h.cashShare),
-      gear: dead.gear,
-      look: dead.look,
-      ticked: dead.ticked,
-      generation: dead.generation + 1,
-      ancestors: [...dead.ancestors, { name: dead.name, age: dead.death.age, ticks: dead.ticked.length - dead.inherited.length }],
-    },
-  });
+  return begin(data, seed, dead);
 }
 
 export function obituary(data, s) {

@@ -6,7 +6,7 @@ export function peak({ data, s, engine, view }) {
   const q = engine.quote(s, p.id);
   return html`${topbar(p.name)}<main class="sheet">
     <div class="hero">${picture(p.id, `${p.name}, drawn as a travel poster`, { eager: true })}${s.ticked.includes(p.id) ? stamp('TICKED', 'corner') : ''}</div>
-    <p class="kicker">${kind(p)} · ${p.country}</p>
+    <p class="kicker">${kind(p)} · ${p.country}${s.goal?.peakId === p.id ? (s.goal.from === 'parents' ? ' · The promise' : ' · Your goal') : ''}</p>
     <p class="lead">${p.blurb}</p>
     <div class="actions dock">${q.status === 'ok' ? html`
       <button class="btn primary" data-act="set-off">Go · ${money(q.cost)} · ${years(q.years)}</button>

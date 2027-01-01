@@ -16,6 +16,13 @@ export function saving(data, s, careerId = s.career, age = s.age) {
   return Math.max(m.minSaving, Math.round((takeHome - home.rent - living) / 50) * 50);
 }
 
+// Savings after one more year, at `age`. In retirement part of the pot goes on living.
+export function afterYear(data, s, cash, age) {
+  const m = CONFIG.money;
+  const kept = age >= m.retireAge ? Math.round(cash * (1 - m.retiredDrawdown)) : cash;
+  return kept + saving(data, s, s.career, age);
+}
+
 export function price(s, peak) {
   const gear = peak.grade >= CONFIG.climb.gearFrom && !s.gear ? CONFIG.climb.gearPrice : 0;
   return { price: peak.price, gear, cost: peak.price + gear };
@@ -28,7 +35,7 @@ export function yearsFor(data, s, peak) {
   let years = 0;
   while (years < CONFIG.climb.years[peak.grade] || cash < cost) {
     years += 1;
-    cash += saving(data, s, s.career, s.age + years);
+    cash = afterYear(data, s, cash, s.age + years);
     if (s.age + years >= CONFIG.death.certain) break;
   }
   return years;

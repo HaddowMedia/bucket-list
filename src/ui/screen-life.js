@@ -1,5 +1,5 @@
 // The life between mountains: the cutaway, work, and the obituary.
-import { html, money, signed, plural, picture, face, topbar, years } from './dom.js';
+import { html, money, signed, plural, picture, face, topbar, years, jobDeal } from './dom.js';
 
 const find = (list, id) => list.find((x) => x.id === id);
 
@@ -24,14 +24,33 @@ export function cutaway({ data, s }) {
   </main>`;
 }
 
-export function work({ engine, s, note }) {
-  return html`${topbar('Work')}<main class="work">
-    ${note ? html`<p class="result" role="status">${note}</p>` : ''}
-    <ul class="jobs">${engine.jobs(s).map((j) => {
-      const takes = j.current ? 'Your job' : j.status === 'now' ? 'Now' : `${years(j.years)}, ${j.cost ? money(j.cost) : 'free'}`;
-      return html`<li><button class="job ${j.current ? 'current' : ''}" data-act="job" data-arg="${j.id}" ${j.current || !j.affordable ? html`disabled` : ''}>
-        <span><b>${j.name}</b><span>saves ${money(j.saves)} a year</span></span><em>${takes}</em></button></li>`;
-    })}</ul>
+export function work({ engine, s }) {
+  const jobs = engine.jobs(s);
+  const now = jobs.find((j) => j.current);
+  return html`${topbar('All jobs')}<main class="work">
+    <p>Now: ${now.name}. You save ${money(now.saves)} a year.</p>
+    <ul class="jobs">${jobs.map((j) => html`<li><button class="offer ${j.current ? 'current' : ''}" data-act="jobpage" data-arg="${j.id}">
+      <b>${j.name}</b><span>${j.current ? 'Your job.' : jobDeal(j, j.saves - now.saves)}</span></button></li>`)}</ul>
+  </main>`;
+}
+
+// One job, and the one button that spends the years.
+export function job({ data, engine, s, view }) {
+  const jobs = engine.jobs(s);
+  const now = jobs.find((j) => j.current);
+  const j = jobs.find((x) => x.id === view.arg);
+  const gain = j.saves - now.saves;
+  return html`${topbar(j.name)}<main class="sheet jobpage">
+    <p class="lead">${find(data.careers.careers, j.id).blurb}</p>
+    <dl>
+      <div><dt>Training</dt><dd>${j.status === 'train' ? `${years(j.years)}, ${j.cost ? money(j.cost) : 'free'}` : 'None'}</dd></div>
+      <div><dt>You would save</dt><dd>${money(j.saves)} a year</dd></div>
+      ${j.current ? '' : html`<div><dt>Difference</dt><dd class="${gain < 0 ? 'out' : ''}">${gain ? `${money(Math.abs(gain))} ${gain > 0 ? 'more' : 'less'} a year` : 'The same'}</dd></div>`}
+    </dl>
+    ${j.status === 'train' ? html`<p class="fine">You do not climb or save while you train.</p>` : ''}
+    <div class="actions dock">${j.current ? html`<p class="closed">This is your job.</p>`
+      : !j.affordable ? html`<p class="closed">The training costs ${money(j.cost)}. You have ${money(s.cash)}.</p>`
+      : html`<button class="btn primary" data-act="take">${j.status === 'train' ? `Train · ${j.cost ? money(j.cost) : 'free'} · ${years(j.years)}` : 'Take the job'}</button>`}</div>
   </main>`;
 }
 
@@ -39,18 +58,20 @@ export function obituary({ engine, data, s }) {
   const o = engine.obituary(s);
   const own = s.ticked.filter((id) => !s.inherited.includes(id));
   const peakName = (id) => find(data.mountains, id).name;
+  const kept = s.promise && s.ticked.includes(s.promise);
   return html`<main class="obit">
     <article class="paper">
       <p class="masthead">The Evening Cairn</p>
       ${face(s.look, o.age, 'big mono')}
       <h1 tabindex="-1">${o.headline}</h1>
       ${o.lines.map((line) => html`<p>${line}</p>`)}
+      ${s.promise ? html`<p class="vowed">${kept ? `The promise was kept: ${peakName(s.promise)}.` : `The promise was not kept. ${peakName(s.promise)} is still there.`}</p>` : ''}
       ${own.length ? html`<ul class="ticks">${own.map((id) => html`<li>${picture(id)}<span>${peakName(id)}</span></li>`)}</ul>` : ''}
     </article>
     <section class="actions">
-      <button class="btn primary big" data-act="heir"><b>Carry on the family list</b>
-        <small>An heir, with some money and ${plural(s.ticked.length, 'stamp')}${s.gear ? ' and the gear' : ''}.</small></button>
-      <button class="btn big" data-act="reborn"><b>A new life</b><small>Someone else. Empty passport.</small></button>
+      <button class="btn primary big" data-act="heir"><b>Carry on as their child</b>
+        <small>Some money, ${plural(s.ticked.length, 'stamp')}${s.gear ? ', the gear' : ''}${s.promise && !kept ? ' and the promise' : ''}.</small></button>
+      <button class="btn big" data-act="reborn"><b>A new family</b><small>Someone else. Empty passport.</small></button>
       <button class="btn quiet" data-act="title">Title screen</button>
     </section>
   </main>`;

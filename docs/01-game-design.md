@@ -18,7 +18,7 @@ Title -> **Graveside** -> Hub -> mountain -> Go -> [cutaway, if years are needed
 The three choices never appear on the summit screen. A life happens in between.
 
 ### Graveside (every life starts here)
-An illustrated scene: the player, seen from behind, standing at their parents' **two graves**, hills beyond. Names on the stones. Below: who the parents were, what money they left, and **the mountain they never got to**. One button. Quiet and sincere; dry, never mocking grief.
+An illustrated scene: the player, seen from behind, standing at their parents' **two graves**, hills beyond. Names on the stones. Below: who the parents were, what money they left, then, on a page of its own, **the mountain they never got to**. One button each. Quiet and sincere; dry, never mocking grief.
 **Heir:** the same scene with **one grave**: the person just played. The player is now their child, plainly so. No godchildren, no oddities. They inherit money, gear, stamps, some of the face, and the promised mountain if it was never climbed.
 
 ### The promise (direction)

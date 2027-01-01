@@ -225,6 +225,7 @@ export function summit({ data, s }) {
   return html`<main class="summit">
     <div class="hero">${picture(peakId, peak.name, { eager: true })}${stamp('SUMMIT', 'slam')}</div>
     <h1 tabindex="-1">${peak.name}</h1>
+    ${peakId === s.promise ? html`<p class="kept">You kept the promise.</p>` : ''}
     ${firstInArea ? html`<p class="moment">First in ${peak.area === 'uk' ? 'the ' : ''}${area.name}</p>` : ''}
     <p class="lead">${result}</p>
     <p class="fine">Age ${age}${slips ? `. Slips cost ${slips === 1 ? 'a year' : `${slips} years`}.` : ''}</p>

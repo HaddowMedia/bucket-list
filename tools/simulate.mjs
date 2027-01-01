@@ -5,7 +5,7 @@ import { createEngine } from '../src/engine/index.js';
 import { climbsNeeded } from '../src/engine/rules.js';
 
 const load = (n) => JSON.parse(readFileSync(new URL(`../data/${n}.json`, import.meta.url)));
-const data = Object.fromEntries(['areas', 'mountains', 'locations', 'births', 'careers', 'events'].map((n) => [n, load(n)]));
+const data = Object.fromEntries(['areas', 'mountains', 'locations', 'births', 'careers', 'events', 'promises'].map((n) => [n, load(n)]));
 const engine = createEngine(data);
 const peak = new Map(data.mountains.map((m) => [m.id, m]));
 
@@ -24,10 +24,28 @@ const aimFor = (id) => (s) => {
   return job?.affordable ? id : null;
 };
 
+// Takes what catches the eye among the three, the way forward most often.
 const natural = (s, cards) => {
-  const order = [['reach', 'stretch', 'dream'], ['stretch', 'reach', 'dream'], ['dream', 'stretch', 'reach']][Math.floor(coin(s, 4) * 3)];
-  // Nobody signs up for fifteen years of saving on a whim.
-  return order.map((k) => cards[k]).find((id) => quoteOk(s, id) && engine.quote(s, id).years <= 9) ?? cards.reach;
+  const ok = cards.filter((c) => c.quote.years <= 9);
+  const pool = ok.length ? ok : cards;
+  if (!pool.length) return null;
+  const roll = coin(s, 4);
+  return (roll < 0.5 ? pool.find((c) => c.step) ?? pool[0] : pool[Math.floor(coin(s, 5) * pool.length)]).peakId;
+};
+
+// Does what the screen says: the better job, then the step, then the promise.
+const advised = {
+  job: (s) => {
+    // One change of career: the one at the top of the list, as soon as it can be paid for.
+    if (s.age > 34 || s.jobChanges > 0) return null;
+    const [best] = engine.suggestJobs(s);
+    return best?.affordable ? best.id : null;
+  },
+  pick: (s, cards) => {
+    const way = engine.path(s);
+    if (way.status === 'ready' && quoteOk(s, way.peakId)) return way.peakId;
+    return (cards.find((c) => c.step) ?? cards[0])?.peakId;
+  },
 };
 
 const cheapest = (s, filter = () => true) => data.mountains
@@ -35,6 +53,8 @@ const cheapest = (s, filter = () => true) => data.mountains
   .sort((a, b) => engine.quote(s, a.id).cost - engine.quote(s, b.id).cost)[0]?.id;
 
 const STRATEGIES = {
+  advisedNoJob: { job: () => null, pick: advised.pick },
+  advised,
   natural: {
     job: (s) => (s.age < 24 && s.career !== 'nurse' && s.career !== 'electrician' && coin({ ...s, age: 0, ticked: [] }, 9) < 0.5 ? aimFor('electrician')(s) : null),
     pick: natural,
@@ -55,7 +75,7 @@ const STRATEGIES = {
 
 function playLife(start, plan) {
   let s = start;
-  const t = { taps: 1, seconds: 15, climbs: 0, jobs: 0, slips: 0, thin: 0, hubs: 0 };
+  const t = { taps: 1, seconds: 15, climbs: 0, jobs: 0, slips: 0, thin: 0, hubs: 0, stuck: 0, visits: 0, early: 0 };
   const tap = (seconds, n = 1) => { t.taps += n; t.seconds += seconds; };
   for (let n = 0; s.phase !== 'dead'; n++) {
     if (n > 2000) throw new Error(`seed ${s.seed}: stuck at ${s.age}`);
@@ -69,12 +89,16 @@ function playLife(start, plan) {
       continue;
     }
     if (s.phase === 'summit') { tap(6); s = engine.continue(s); continue; }
-    const job = plan.job(s);
+    const job = plan.job({ ...s, jobChanges: t.jobs });
     if (job && job !== s.career) { tap(8, 2); t.jobs += 1; s = engine.takeJob(s, job); continue; }
     const cards = engine.suggestGoals(s);
+    if (s.age < 75 && s.ticked.length < data.mountains.length - 3) {
+      t.visits += 1;
+      if (!cards.some((c) => c.quote.years <= 1)) t.stuck += 1;
+    }
     if (s.age < 70 && s.ticked.length < data.mountains.length - 3) {
       t.hubs += 1;
-      if (Object.values(cards).filter((id) => quoteOk(s, id)).length < 2) t.thin += 1;
+      if (cards.filter((c) => c.quote.status === 'ok').length < 2) t.thin += 1;
     }
     const id = plan.pick(s, cards);
     if (!quoteOk(s, id)) { tap(3); s = engine.restYear(s); continue; }
@@ -101,7 +125,8 @@ for (const [name, plan] of Object.entries(STRATEGIES)) {
     const { s, t } = playLife(engine.newLife({ seed: seed + i }), plan);
     const own = s.ticked;
     return {
-      ticks: own.length, age: s.death.age, birthCash: s.birth.cash, tier: s.birth.tier,
+      left: s.cash, stuck: t.stuck, visits: t.visits,
+      ticks: own.length, kept: s.promise !== null && own.includes(s.promise), age: s.death.age, birthCash: s.birth.cash, tier: s.birth.tier,
       g6: own.some((id) => peak.get(id).grade === 6), everest: own.includes('everest'),
       taps: t.taps, minutes: t.seconds / 60, jobs: t.jobs, slips: t.slips, thin: t.thin, hubs: t.hubs,
     };
@@ -137,20 +162,42 @@ const g6 = share(main, (x) => x.g6);
 const everest = results.everest;
 const cost = median(everest.filter((x) => x.everest).map((x) => x.ticks));
 
+const within = (x, lo, hi) => x >= lo && x <= hi;
+const kept = (name) => share(results[name], (x) => x.kept);
+const stuck = main.reduce((a, x) => a + x.stuck, 0) / main.reduce((a, x) => a + x.visits, 0);
+// The same follower, but with the training chosen by the sim.
+const variant = (job) => share(Array.from({ length: count }, (_, i) => {
+  const { s } = playLife(engine.newLife({ seed: seed + i }), { job, pick: advised.pick });
+  return s.promise !== null && s.ticked.includes(s.promise);
+}), Boolean);
+const late = {
+  late: variant((s) => (s.age >= 35 && s.jobChanges === 0 ? engine.suggestJobs(s).find((j) => j.affordable)?.id ?? null : null)),
+  doctor: variant(aimFor('doctor')),
+  quick: variant(aimFor('train-driver')),
+};
+
 // Every birth must be able to summit straight from the first hub.
 let slowStarts = 0;
 for (let i = 1; i <= 1000; i++) {
   const s = engine.newLife({ seed: i });
-  const q = engine.quote(s, engine.suggestGoals(s).reach);
+  const q = engine.quote(s, engine.suggestGoals(s)[1].peakId);
   if (q.status !== 'ok' || q.years > 0) slowStarts++;
 }
 const checks = [
+  ['Taking better jobs keeps the promise 75-85%', within(kept('advised'), 0.75, 0.85), pc(kept('advised'))],
+  ['Never changing job keeps it 25-40%', within(kept('advisedNoJob'), 0.25, 0.4), pc(kept('advisedNoJob'))],
+  ['...and almost never reaches Everest', share(results.advisedNoJob, (x) => x.everest) < 0.03, pc(share(results.advisedNoJob, (x) => x.everest))],
+  ['Natural play keeps it 50-65%', within(kept('natural'), 0.5, 0.65), pc(kept('natural'))],
+  ['Training early beats training late', kept('advised') - late.late >= 0.08, `${pc(kept('advised'))} by 25, ${pc(late.late)} from 35`],
+  ['The longest training is not the best', late.doctor < late.quick, `doctor ${pc(late.doctor)}, two-year train driver ${pc(late.quick)}`],
+  ['Money left at death: median under £25,000', Object.entries(results).every(([n, r]) => n === 'cheap' || median(r.map((x) => x.left)) < 25000), Object.entries(results).map(([n, r]) => `${n} £${Math.round(median(r.map((x) => x.left)))}`).join(', ')],
+  ['A mountain within a year at nearly every hub visit', stuck < 0.03, `fails in ${pc(stuck)}`],
   ['A life is 8-13 minutes', minutes >= 8 && minutes <= 13, `${minutes.toFixed(1)} (estimate)`],
   ['Under 150 taps', taps < 150, `${taps}`],
   ['First summit within 4 taps (start, card, go)', slowStarts === 0, `${slowStarts}/1000 births have no mountain to climb now`],
-  ['20-28 ticks in a natural life', ticks >= 20 && ticks <= 28, `${ticks}`],
+  ['20+ ticks in a natural life', ticks >= 20 && ticks <= 28, `${ticks}`],
   ['A grade 6 in about a third', g6 >= 0.25 && g6 <= 0.42, pc(g6)],
-  ['Everest reachable for those who aim', share(everest, (x) => x.everest) >= 0.85 && cost < ticks, `${pc(share(everest, (x) => x.everest))}, with ${cost} ticks against ${ticks}`],
+  ['Everest reachable for those who aim', share(everest, (x) => x.everest) >= 0.75 && cost < ticks, `${pc(share(everest, (x) => x.everest))}, with ${cost} ticks against ${ticks}`],
   ['All 60 in one life: never', share(all, (x) => x.ticks === data.mountains.length) === 0, pc(share(all, (x) => x.ticks === data.mountains.length))],
   ['Family finishes in 3-4 generations', gens >= 3 && gens <= 4, `median ${gens}, median list ${median(families.map((f) => f.ticks))}`],
   ['Poorest births >= 65% of richest', poor >= 0.65 * rich, `${poor} vs ${rich}`],

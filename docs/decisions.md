@@ -41,6 +41,8 @@
 - **Owner:** every life starts with the parents dead: player standing over two graves, money is the inheritance. Heir: the last player in the grave as the parent, a clear descendant, nothing weird. Clearer mountain options, sharing the screen with careers. "The game isn't showing any direction."
 - **The promise** (default): the parents' unclimbed mountain is the life's goal, shown as steps at the top of the hub, and inherited if unfinished.
 - **Years are only spent on a second tap** (default).
+- **Starter jobs save little** (default), so a better job is what makes the promise possible.
+- **The opening is two pages** (default): the graves, then the mountain.
 
 ## Open for the owner (default in use)
 Number of peaks: 60. Era: modern. Next chapter: undecided. Monetisation: none. Name: *Bucket List*.

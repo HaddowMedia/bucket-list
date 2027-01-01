@@ -3,17 +3,21 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createEngine, CONFIG, GameError } from '../src/engine/index.js';
 import { saving } from '../src/engine/rules.js';
+import { pounds } from '../src/engine/util.js';
 
 const load = (n) => JSON.parse(readFileSync(new URL(`../data/${n}.json`, import.meta.url)));
-const data = Object.fromEntries(['areas', 'mountains', 'locations', 'births', 'careers', 'events'].map((n) => [n, load(n)]));
+const data = Object.fromEntries(['areas', 'mountains', 'locations', 'births', 'careers', 'events', 'promises'].map((n) => [n, load(n)]));
 
 // Fixed stories, so the rules are tested rather than whatever the content says today.
 const challenge = { id: 'c', when: {}, kind: 'timing', text: 'A ridge.', result: 'Along the ridge to the top.' };
 const life = [1, 2, 3].map((n) => ({ id: `l${n}`, when: {}, text: `Event ${n}.`, cash: n === 1 ? -500 : 0 }));
 const work = Object.fromEntries(data.careers.careers.map((c) => [c.id, [`${c.id} A, {years} years.`, `${c.id} B.`]]));
 const events = { challenges: [challenge], work, retired: ['Retired A.', 'Retired B.'], life };
-const engine = createEngine({ ...data, events });
-const quiet = createEngine({ ...data, events: { ...events, life: [] } });
+const births = [{ id: 'b', parents: 'kept a shop in {place}.', tier: 2, cash: [500, 900], places: 'any', weight: 1, item: 'a till' }];
+const promises = Object.fromEntries(data.mountains.filter((m) => m.grade >= 5).map((m) => [m.id, { parents: [`They missed ${m.id}.`], child: [`Missed ${m.id}.`] }]));
+const fixed = { ...data, births, promises };
+const engine = createEngine({ ...fixed, events });
+const quiet = createEngine({ ...fixed, events: { ...events, life: [] } });
 
 const freeze = (o) => {
   if (o && typeof o === 'object') {
@@ -36,7 +40,7 @@ function script(seed) {
     if (s.phase === 'challenge') s = engine.finishChallenge(s, 1);
     else if (s.phase === 'summit' || s.phase === 'cutaway') s = engine.continue(s);
     else {
-      const id = engine.suggestGoals(s).reach;
+      const id = engine.suggestGoals(s)[0]?.peakId;
       s = id && engine.quote(s, id).status === 'ok' ? engine.go(s, id) : engine.restYear(s);
     }
   }
@@ -52,26 +56,72 @@ test('same seed and actions give the same life', () => {
 test('actions do not mutate their input', () => {
   const s = freeze(born());
   engine.suggestGoals(s);
+  engine.suggestJobs(s);
+  engine.path(s);
   engine.jobs(s);
   engine.go(s, 'ben-nevis');
   engine.takeJob(s, 'electrician');
   engine.restYear(s);
 });
 
-test('every birth can start a mountain and a job straight away', () => {
+test('every life starts at two graves with a promise and a mountain to climb', () => {
   for (let seed = 1; seed <= 300; seed++) {
     const s = engine.newLife({ seed });
     assert.equal(s.phase, 'hub');
     assert.equal(s.cash, s.birth.cash);
     assert.ok(s.deathAge >= CONFIG.death.from && s.deathAge <= CONFIG.death.certain);
-    const { reach, stretch, dream } = engine.suggestGoals(s);
-    const q = engine.quote(s, reach);
-    assert.deepEqual([q.status, q.years], ['ok', 0], `seed ${seed}: ${reach}`);
-    assert.equal(engine.quote(s, stretch).status, 'ok');
-    assert.equal(new Set([reach, stretch, dream]).size, 3);
-    assert.ok(peak(dream).grade >= 5);
+    assert.equal(s.origin.kind, 'parents');
+    assert.equal(s.origin.stones.length, 2);
+    const surname = s.name.split(' ').slice(1).join(' ');
+    const [a, b] = s.origin.stones.map((x) => x.name.split(' '));
+    assert.deepEqual([a.slice(1).join(' '), b.slice(1).join(' ')], [surname, surname]);
+    assert.ok(a[0] !== b[0] && s.origin.stones.every((x) => x.line && !/\d/.test(x.line)));
+    assert.ok(s.origin.text.startsWith(`${a[0]} and ${b[0]} kept a shop in `) && !s.origin.text.includes('{'));
+    assert.ok(CONFIG.dreams[s.promise]);
+    assert.deepEqual(s.goal, { peakId: s.promise, from: 'parents' });
+    assert.equal(s.origin.promiseText, `They missed ${s.promise}.`);
+    const cards = engine.suggestGoals(s);
+    assert.equal(new Set(cards.map((c) => c.peakId)).size, 3);
+    assert.ok(cards.every((c) => c.quote.status === 'ok'));
+    assert.ok(cards.some((c) => c.step && c.peakId !== s.promise));
+    assert.ok(cards.some((c) => c.quote.years === 0), `seed ${seed}`);
     assert.ok(engine.jobs(s).filter((j) => j.status === 'now').length >= 4);
   }
+});
+
+test('the path is a ladder with one plain next step', () => {
+  const s = born({ goal: { peakId: 'everest', from: 'parents' } });
+  const start = quiet.path(s);
+  assert.deepEqual([start.status, start.next, start.cost, start.closes], ['climbing', 'Climb 2 more hikes', peak('everest').price + CONFIG.climb.gearPrice, CONFIG.climb.closes[6]]);
+  assert.deepEqual(start.steps.map((x) => [x.grade, x.need, x.done]), [[2, 2, 0], [3, 2, 0], [4, 2, 0], [5, 2, 0]]);
+  assert.equal(quiet.path({ ...s, ticked: [...grade(2, 2), ...grade(3, 1)] }).next, 'Climb 1 more trek');
+  const top = { ...s, ticked: grade(5, 2) };
+  assert.equal(quiet.path(top).next, `Save ${pounds(peak('everest').price + CONFIG.climb.gearPrice - 10000)} more`);
+  assert.equal(quiet.path({ ...top, cash: 90000 }).status, 'ready');
+  assert.equal(quiet.path({ ...s, goal: null }).status, 'none');
+});
+
+test('a climbed or closed goal gives way to one of your own', () => {
+  const s = born({ cash: 90000, gear: true, ticked: grade(5, 2), promise: 'everest', goal: { peakId: 'everest', from: 'parents' } });
+  let up = quiet.go(s, 'everest');
+  if (up.phase === 'cutaway') up = quiet.continue(up);
+  up = quiet.finishChallenge(up, 0);
+  assert.equal(up.goal.from, 'own');
+  assert.ok(!up.ticked.includes(up.goal.peakId));
+  assert.equal(up.promise, 'everest');
+  const late = quiet.restYear({ ...s, age: CONFIG.climb.closes[6] - 1 });
+  assert.equal(late.goal.from, 'own');
+  assert.ok(data.mountains.find((m) => m.id === late.goal.peakId).grade < 6);
+});
+
+test('suggested jobs pay more and are worth it before retirement', () => {
+  const s = born();
+  const now = quiet.jobs(s).find((j) => j.current).saves;
+  const better = quiet.suggestJobs(s);
+  assert.equal(better.length, 2);
+  for (const j of better) assert.ok(j.gain === j.saves - now && j.gain > 0);
+  assert.deepEqual(quiet.suggestJobs(born({ age: 66 })).filter((j) => j.status === 'train'), []);
+  assert.deepEqual(quiet.suggestJobs(born({ age: 70 })), []);
 });
 
 test('an affordable easy mountain is climbed at once', () => {
@@ -129,11 +179,17 @@ test('life lines move money, birthdays are marked, and nothing repeats early', (
   assert.ok(ages.includes('You turned 30.'));
 });
 
+test('retired, part of the savings goes each year', () => {
+  const s = born({ age: 70, cash: 20000 });
+  const old = quiet.restYear(s);
+  assert.equal(old.cash, Math.round(20000 * (1 - CONFIG.money.retiredDrawdown)) + CONFIG.money.pensionSaving);
+});
+
 test('gear is bought once, only from grade 4', () => {
   const s = born({ cash: 90000, ticked: grade(3, 2) });
   assert.equal(quiet.quote(s, 'ben-nevis').gear, 0);
   const q = quiet.quote(s, 'mont-blanc');
-  assert.deepEqual([q.price, q.gear, q.cost], [2300, CONFIG.climb.gearPrice, 2300 + CONFIG.climb.gearPrice]);
+  assert.deepEqual([q.price, q.gear, q.cost], [peak('mont-blanc').price, CONFIG.climb.gearPrice, peak('mont-blanc').price + CONFIG.climb.gearPrice]);
   const wait = quiet.go(s, 'mont-blanc');
   const up = quiet.continue(wait);
   assert.equal(up.gear, true);
@@ -211,14 +267,20 @@ test('jobs: take one now, or train for it first', () => {
   assert.throws(() => quiet.takeJob(born({ age: 70 }), 'bus-driver'), /retired/);
 });
 
-test('death is old age, then an heir', () => {
-  const dead = quiet.restYear(born({ age: 79, deathAge: 80, cash: 10000, gear: true, ticked: ['snowdon'] }));
+test('death is old age, then the child at one grave', () => {
+  const dead = quiet.restYear(born({ age: 79, deathAge: 80, cash: 10000, gear: true, ticked: ['snowdon'], promise: 'k2' }));
   assert.equal(dead.phase, 'dead');
   assert.match(quiet.obituary(dead).text, /aged 80/);
   const heir = quiet.newHeir(dead, { seed: 9 });
-  assert.equal(heir.cash, heir.birth.cash + Math.floor(dead.cash * CONFIG.heir.cashShare));
-  assert.deepEqual([heir.phase, heir.gear, heir.generation, heir.ancestors.length], ['hub', true, 2, 1]);
+  assert.equal(heir.cash, Math.floor(dead.cash * CONFIG.heir.cashShare));
+  assert.deepEqual([heir.phase, heir.gear, heir.generation, heir.ancestors.length, heir.relation], ['hub', true, 2, 1, 'child']);
   assert.deepEqual(heir.ticked, ['snowdon']);
+  assert.deepEqual([heir.origin.kind, heir.origin.stones], ['heir', [{ name: dead.name, line: 'Climbed 1 mountain' }]]);
+  assert.match(heir.origin.text, /^You are the child of /);
+  assert.deepEqual([heir.promise, heir.origin.promiseText], ['k2', 'Missed k2.']);
+  const next = quiet.newHeir({ ...dead, ticked: ['snowdon', 'k2'] }, { seed: 9 });
+  assert.notEqual(next.promise, 'k2');
+  assert.ok(!next.ticked.includes(next.promise));
 });
 
 test('a save round-trips mid-trip', () => {

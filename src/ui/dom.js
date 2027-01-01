@@ -56,6 +56,20 @@ export const face = (look, age, cls = '') => html`<span class="face ${cls}">${dr
   ? raw(draw(look, age))
   : raw('<svg viewBox="0 0 200 240" aria-hidden="true"><path fill="#c9b994" d="M0 0h200v240H0z"/><circle cx="100" cy="96" r="50" fill="#8a8270"/><path fill="#8a8270" d="M20 240c6-60 40-84 80-84s74 24 80 84z"/></svg>')}</span>`;
 
+// The scene at the graves. A quiet stand-in if the drawing is missing.
+let drawGraves = null;
+export const setGraves = (fn) => { drawGraves = fn; };
+export const graveside = (look, stones, seed) => html`<span class="scene">${drawGraves
+  ? raw(drawGraves({ look, stones, seed }))
+  : raw(`<svg viewBox="0 0 400 320" aria-hidden="true"><path fill="#c3ccc4" d="M0 0h400v320H0z"/><path fill="#6f7f66" d="M0 200l120-60 100 44 90-56 90 60v132H0z"/>${stones.map((_, i) => `<path fill="#5c5a55" d="M${stones.length === 1 ? 172 : 116 + i * 112} 270v-50a28 28 0 0 1 56 0v50z"/>`).join('')}</svg>`)}</span>`;
+
+// What a job takes and what it gives.
+export const jobDeal = (j, gain) => {
+  const takes = j.status === 'now' ? 'No training.' : `${plural(j.years, 'year')}’ training, ${j.cost ? money(j.cost) : 'free'}.`.replace('1 year’', '1 year’s');
+  const gets = gain > 0 ? `Then ${money(gain)} more a year.` : gain < 0 ? `${money(-gain)} less a year.` : 'The same money.';
+  return `${takes} ${gets}`;
+};
+
 export const topbar = (title, { back = true } = {}) => html`<header class="topbar">
   ${back ? html`<button class="back" data-act="back" aria-label="Back">←</button>` : html`<span></span>`}
   <h1 tabindex="-1">${title}</h1><span></span></header>`;

@@ -1,6 +1,7 @@
 // Everything that makes years pass: going for a mountain, training, resting.
 import { CONFIG } from './config.js';
-import { price, quote, saving } from './rules.js';
+import { refreshGoal } from './goal.js';
+import { afterYear, price, quote, saving } from './rules.js';
 import { birthdayLines, lifeLine, workLine } from './story.js';
 import { GameError, assertPhase, clone, find } from './util.js';
 import { weighted } from './rng.js';
@@ -21,7 +22,7 @@ function liveYear(data, s, earning = true) {
     die(s);
     return false;
   }
-  if (earning) s.cash += saving(data, s);
+  if (earning) s.cash = afterYear(data, s, s.cash, s.age);
   return true;
 }
 
@@ -36,6 +37,7 @@ function stretch(data, s, { kind, subject, done, lifeLimit, earning, note }) {
     if (line) life.push(line);
   }
   const first = note ? { text: note } : workLine(data, s, from);
+  refreshGoal(data, s);
   s.cutaway = {
     kind, ...subject, from, to: s.age, cashFrom, cashTo: s.cash,
     lines: [...(first ? [first] : []), ...life, ...birthdayLines(from, s.age)],
@@ -58,6 +60,7 @@ function summit(data, s, slips, result) {
   };
   s.trip = null;
   s.challenge = null;
+  refreshGoal(data, s);
   s.phase = 'summit';
 }
 
@@ -138,7 +141,7 @@ export function cont(data, state) {
 export function restYear(data, state) {
   assertPhase(state, 'hub');
   const s = clone(state);
-  liveYear(data, s);
+  if (liveYear(data, s)) refreshGoal(data, s);
   return s;
 }
 

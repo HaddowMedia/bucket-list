@@ -2,6 +2,7 @@
 // Exit 1 on hard errors. Terrain mismatches are listed for a person to look at and do not fail the run.
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import { CONFIG } from '../src/engine/config.js';
 import { ROOT, CHECK, hasTiles, loadGrid, highestWithin, toLatLon } from './lib/terrain.mjs';
 
 // The elevation cells are about 30 m across (far coarser in Antarctica), so sharp tops read low, and
@@ -85,6 +86,42 @@ for (const [index, peak] of peaks.entries()) {
     const at = toLatLon(peak, top.east, top.north);
     flags.push(`${label}: not on a high point; ground is ${Math.round(top.h - close.h)} m higher ${Math.round(top.dist)} m away at ${at.lat.toFixed(4)}, ${at.lon.toFixed(4)}`);
   }
+}
+
+// Births and promises: what the graveside is made from.
+try {
+  const places = new Set(read('data', 'locations.json').map(l => l.id));
+  const ids = new Set();
+  const covered = new Set();
+  for (const b of read('data', 'births.json')) {
+    const bad = [];
+    if (!text(b.id) || ids.has(b.id)) bad.push('id');
+    ids.add(b.id);
+    if (!text(b.parents) || !b.parents.endsWith('.') || b.parents.split('{place}').length > 2) bad.push('parents');
+    if (!int(1, 5)(b.tier)) bad.push('tier');
+    if (!(Array.isArray(b.cash) && b.cash.length === 2 && int(0, 1e7)(b.cash[0]) && int(b.cash[0], 1e7)(b.cash[1]))) bad.push('cash');
+    if (b.places !== 'any' && !(Array.isArray(b.places) && b.places.length && b.places.every(p => places.has(p)))) bad.push('places');
+    if (!(b.weight > 0)) bad.push('weight');
+    if (!text(b.item)) bad.push('item');
+    for (const p of b.places === 'any' ? places : b.places ?? []) covered.add(p);
+    if (bad.length) errors.push(`births.json ${b.id}: invalid ${bad.join(', ')}`);
+  }
+  for (const p of places) if (!covered.has(p)) errors.push(`births.json: nobody is born in ${p}`);
+
+  const promises = read('data', 'promises.json');
+  const grades = new Map(peaks.map(p => [p.id, p.grade]));
+  for (const id of Object.keys(CONFIG.dreams)) {
+    if (!(grades.get(id) >= 5)) errors.push(`config dreams: ${id} is not a grade 5-6 mountain`);
+    if (!promises[id]) errors.push(`promises.json: nothing for ${id}`);
+  }
+  for (const [id, entry] of Object.entries(promises)) {
+    if (!grades.has(id)) errors.push(`promises.json: unknown mountain ${id}`);
+    for (const who of ['parents', 'child']) {
+      if (!(Array.isArray(entry?.[who]) && entry[who].length && entry[who].every(text))) errors.push(`promises.json ${id}: no ${who} lines`);
+    }
+  }
+} catch (err) {
+  errors.push(`births/promises: ${err.message}`);
 }
 
 console.log(`${peaks.length} peaks, ${checked} checked against terrain.`);

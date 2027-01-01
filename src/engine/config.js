@@ -1,17 +1,18 @@
 // Every tunable number lives here. Keep docs/03-economy-balance.md in step.
 export const CONFIG = {
-  stateVersion: 4,
+  stateVersion: 5,
   startAge: 18,
 
   money: {
     taxRate: 0.25,
     taxFreeUpTo: 12000,
-    living: 10000,
+    living: 13000,
     creepFrom: 22000, // take-home above this is partly absorbed by a nicer life
-    creepShare: 0.6,
-    minSaving: 1500,
+    creepShare: 0.66,
+    minSaving: 1000,
     retireAge: 67,
     pensionSaving: 1000,
+    retiredDrawdown: 0.15, // share of savings that goes each retired year
   },
 
   climb: {
@@ -35,11 +36,15 @@ export const CONFIG = {
   death: { from: 50, curveFrom: 40, base: 0.001, growth: 1.105, certain: 100 },
 
   // Famous giants put forward as the dream, and how often each is chosen.
-  dreams: { everest: 4, k2: 2, matterhorn: 3, eiger: 2, denali: 1, aconcagua: 1, 'el-capitan': 1 },
+  dreams: { everest: 10, k2: 6, denali: 1, matterhorn: 1, eiger: 1, aconcagua: 1, 'el-capitan': 1 },
 
-  heir: { cashShare: 0.6, relations: ['child', 'godchild', "sibling's child"] },
+  heir: { cashShare: 0.6 },
+
+  // Short lines for the parents' stones.
+  epitaphs: ['Never in a hurry', 'Always had a flask', 'Kept every receipt', 'Read the map upside down', 'Said it was only a bit further', 'Loved a long way round', 'Took the sensible coat', 'Meant to get round to it', 'Laughed at their own jokes', 'Saved it for best'],
 
   names: {
+    parents: ['Claire', 'Darren', 'Michelle', 'Gary', 'Tracey', 'Stephen', 'Lorraine', 'Kevin', 'Angela', 'Neil', 'Dawn', 'Ian', 'Sharon', 'Andrew', 'Nicola', 'Paul', 'Alison', 'Craig', 'Farida', 'Sunil'],
     first: ['Alex', 'Sam', 'Robin', 'Jo', 'Morgan', 'Rowan', 'Ash', 'Jamie', 'Kit', 'Frankie', 'Lee', 'Cameron', 'Eilidh', 'Rhys', 'Niamh', 'Callum', 'Priya', 'Tom'],
     last: ['Pratt', 'Murray', 'Davies', 'Ahmed', 'Hughes', 'Sutherland', 'Kelly', 'Booth', 'Okafor', 'Nowak', 'Fairclough', 'Macrae', 'Jones', 'Patel'],
   },
