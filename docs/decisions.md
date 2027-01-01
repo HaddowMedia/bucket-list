@@ -37,5 +37,10 @@
 - **Life events move into the cutaway** (default): no taps.
 - **Hair, skin tone and ageing added to the faces** (default), so they look like people.
 
+## 2027-01-01, after fourth play test
+- **Owner:** every life starts with the parents dead: player standing over two graves, money is the inheritance. Heir: the last player in the grave as the parent, a clear descendant, nothing weird. Clearer mountain options, sharing the screen with careers. "The game isn't showing any direction."
+- **The promise** (default): the parents' unclimbed mountain is the life's goal, shown as steps at the top of the hub, and inherited if unfinished.
+- **Years are only spent on a second tap** (default).
+
 ## Open for the owner (default in use)
 Number of peaks: 60. Era: modern. Next chapter: undecided. Monetisation: none. Name: *Bucket List*.

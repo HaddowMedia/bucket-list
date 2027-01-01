@@ -1,5 +1,5 @@
-# Game design (v4: money and years, a life in between, a test at the top)
-**Pitch:** You are born somewhere in the UK, to someone, with something. You have one life to climb the world's most famous mountains. Every mountain costs **money** and **years**.
+# Game design (v5: what your parents left you)
+**Pitch:** Your parents have died. They left you some money and the one mountain they never climbed. You have one life to climb it, and as many others as you can. Every mountain costs **money** and **years**.
 
 **Owner feedback that shaped v3:** no risk or chance in the barriers; far too many factors; at most one gear option, only when needed. **Before adding any number, stat or option to the screen, take one away.**
 
@@ -13,12 +13,25 @@
 **No odds, dice, failure, injury, fitness, experience, season, guide, kit levels, lifestyle or mountain deaths.** If you go, you get there. The question is what it costs you. The only surprises are what life brings between mountains, and when you die (old age). The one test is the player's own timing on serious mountains.
 
 ## Flow
-Title -> Birth (with portrait) -> Hub -> mountain -> Go -> [cutaway, if years are needed] -> [challenge, grade 4+] -> **summit, full screen** -> **cutaway: "Since Arthur's Seat"** -> Hub ... -> Obituary -> Heir or New life
+Title -> **Graveside** -> Hub -> mountain -> Go -> [cutaway, if years are needed] -> [challenge, grade 4+] -> **summit, full screen** -> **cutaway: "Since Arthur's Seat"** -> Hub ... -> Obituary -> **Graveside, as the child** or a new family
 
 The three choices never appear on the summit screen. A life happens in between.
 
-### Hub
-Age, money, ticks. Three picture cards: **Within reach**, **A stretch**, **The dream**, each with exactly two numbers: price and years. Below: All mountains, Passport, Work.
+### Graveside (every life starts here)
+An illustrated scene: the player, seen from behind, standing at their parents' **two graves**, hills beyond. Names on the stones. Below: who the parents were, what money they left, and **the mountain they never got to**. One button. Quiet and sincere; dry, never mocking grief.
+**Heir:** the same scene with **one grave**: the person just played. The player is now their child, plainly so. No godchildren, no oddities. They inherit money, gear, stamps, some of the face, and the promised mountain if it was never climbed.
+
+### The promise (direction)
+Each life has one goal, always at the top of the hub: a famous grade 5-6 mountain, from the parents. It is shown as a ladder of steps, so the next thing to do is never in doubt: `2 hikes ✓ -> 2 treks (1 of 2) -> 2 alpine climbs -> 2 serious climbs -> Everest £48,000, before 54`.
+When it is climbed, or closes, a new goal (the player's own) replaces it while there is time. An unclimbed promise passes to the child.
+
+### Hub: "What next?"
+One screen, two plain groups of choices, side by side in importance:
+- **The promise**: ladder and next step.
+- **Climb**: three mountains, each a row: picture, name, kind, price, time ("Ready now" or "Save for 2 years"), and, if so, "**A step towards Everest**".
+- **Earn more**: what the current job saves a year, and up to two better jobs: "Electrician. 3 years' training, free. Then £2,800 more a year."
+- Small links: All mountains, All jobs, Passport.
+Every choice says what it costs and what it gets you. Taking years always needs a second tap on a button that states them.
 
 ### Mountain
 Picture, one line of text, price, years, one button. If gear is missing, the button's price includes it, with one line: "Includes climbing gear, £1,500. Yours for life." Locked or too late: one plain sentence instead of the button.
@@ -37,7 +50,7 @@ A quiet page between mountains. Portrait, a little older. "Since Arthur's Seat",
 Everyone born has a face: 10 face shapes, 10 pairs of eyes, 10 noses, 10 mouths, drawn at random, plus hair and skin tone. **Not cartoonish:** realistic proportions, painted in the same flat-plane travel-poster shading. Hair greys and lines arrive with age. Heirs inherit some features. Shown at birth, in cutaways, and in the obituary.
 
 ### Work
-One list of jobs: name, what it saves a year, and what it takes to get it ("Now" or "3 years' training, £9,000"). One tap. No separate study, housing or kit screens.
+The full list of jobs, same wording as on the hub. Choosing one opens its page: what it is, training years and cost, what it saves a year compared with now, one button.
 
 ### Death
 Old age only. Obituary, then heir (60% of money, gear, family ticks) or new life.
