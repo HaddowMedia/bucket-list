@@ -12,6 +12,16 @@ function lifespan(s) {
   return d.certain;
 }
 
+// A new face; an heir keeps about half of the one before.
+function face(s, family) {
+  return Object.fromEntries(Object.entries(CONFIG.look).map(([part, n]) => {
+    let fresh = randInt(s, 0, n - 1);
+    const rare = CONFIG.rareHair;
+    if (part === 'hair' && fresh === rare.style && random(s) > rare.keep) fresh = randInt(s, 0, rare.style - 1);
+    return [part, family && random(s) < 0.5 ? family[part] : fresh];
+  }));
+}
+
 export function newLife(data, { seed, family } = {}) {
   if (!Number.isFinite(seed)) throw new GameError('A new life needs a seed.');
   const s = { version: CONFIG.stateVersion, seed, rng: seed | 0 };
@@ -43,12 +53,11 @@ export function newLife(data, { seed, family } = {}) {
     ticked: [...(family?.ticked ?? [])],
     inherited: [...(family?.ticked ?? [])],
     seen: [],
-    lastEventAge: CONFIG.startAge,
+    look: face(s, family?.look),
     trip: null,
-    pendingEvent: null,
-    barrier: null,
+    challenge: null,
     summit: null,
-    passed: null,
+    cutaway: null,
     death: null,
     generation: family?.generation ?? 1,
     ancestors: clone(family?.ancestors ?? []),
@@ -67,6 +76,7 @@ export function newHeir(data, dead, { seed } = {}) {
       surname: dead.name.split(' ').slice(1).join(' '),
       cash: Math.floor(dead.cash * h.cashShare),
       gear: dead.gear,
+      look: dead.look,
       ticked: dead.ticked,
       generation: dead.generation + 1,
       ancestors: [...dead.ancestors, { name: dead.name, age: dead.death.age, ticks: dead.ticked.length - dead.inherited.length }],

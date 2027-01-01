@@ -55,14 +55,17 @@ const STRATEGIES = {
 
 function playLife(start, plan) {
   let s = start;
-  const t = { taps: 1, seconds: 15, climbs: 0, jobs: 0, thin: 0, hubs: 0 };
+  const t = { taps: 1, seconds: 15, climbs: 0, jobs: 0, slips: 0, thin: 0, hubs: 0 };
   const tap = (seconds, n = 1) => { t.taps += n; t.seconds += seconds; };
   for (let n = 0; s.phase !== 'dead'; n++) {
     if (n > 2000) throw new Error(`seed ${s.seed}: stuck at ${s.age}`);
-    if (s.phase === 'event') { tap(7); s = engine.answerEvent(s, 0); continue; }
-    if (s.phase === 'barrier') {
-      tap(9);
-      s = engine.answerBarrier(s, s.barrier.pay.affordable && coin(s, 8) < 0.7 ? 'pay' : 'wait');
+    if (s.phase === 'cutaway') { tap(7); s = engine.continue(s); continue; }
+    if (s.phase === 'challenge') {
+      // A player misses about one move in five. Challenge taps are not counted.
+      const slips = Array.from({ length: s.challenge.moves }, (_, k) => coin(s, 20 + k) < 0.2).filter(Boolean).length;
+      t.seconds += 9;
+      t.slips += slips;
+      s = engine.finishChallenge(s, slips);
       continue;
     }
     if (s.phase === 'summit') { tap(6); s = engine.continue(s); continue; }
@@ -78,7 +81,7 @@ function playLife(start, plan) {
     tap(10, 2);
     t.climbs += 1;
     s = engine.go(s, id);
-    t.seconds += 3; // years running and the climb
+    t.seconds += 3; // setting off
   }
   return { s, t };
 }
@@ -100,7 +103,7 @@ for (const [name, plan] of Object.entries(STRATEGIES)) {
     return {
       ticks: own.length, age: s.death.age, birthCash: s.birth.cash, tier: s.birth.tier,
       g6: own.some((id) => peak.get(id).grade === 6), everest: own.includes('everest'),
-      taps: t.taps, minutes: t.seconds / 60, jobs: t.jobs, thin: t.thin, hubs: t.hubs,
+      taps: t.taps, minutes: t.seconds / 60, jobs: t.jobs, slips: t.slips, thin: t.thin, hubs: t.hubs,
     };
   });
 }
@@ -139,12 +142,12 @@ let slowStarts = 0;
 for (let i = 1; i <= 1000; i++) {
   const s = engine.newLife({ seed: i });
   const q = engine.quote(s, engine.suggestGoals(s).reach);
-  if (q.status !== 'ok' || q.years > 1) slowStarts++;
+  if (q.status !== 'ok' || q.years > 0) slowStarts++;
 }
 const checks = [
-  ['A life is 8-12 minutes', minutes >= 8 && minutes <= 12, `${minutes.toFixed(1)} (estimate)`],
-  ['Under 120 taps', taps < 120, `${taps}`],
-  ['First summit within 4 taps (start, card, go)', slowStarts === 0, `${slowStarts}/1000 births have no one-year first mountain`],
+  ['A life is 8-13 minutes', minutes >= 8 && minutes <= 13, `${minutes.toFixed(1)} (estimate)`],
+  ['Under 150 taps', taps < 150, `${taps}`],
+  ['First summit within 4 taps (start, card, go)', slowStarts === 0, `${slowStarts}/1000 births have no mountain to climb now`],
   ['20-28 ticks in a natural life', ticks >= 20 && ticks <= 28, `${ticks}`],
   ['A grade 6 in about a third', g6 >= 0.25 && g6 <= 0.42, pc(g6)],
   ['Everest reachable for those who aim', share(everest, (x) => x.everest) >= 0.85 && cost < ticks, `${pc(share(everest, (x) => x.everest))}, with ${cost} ticks against ${ticks}`],

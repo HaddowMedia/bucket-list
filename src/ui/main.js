@@ -1,6 +1,6 @@
 // Loads the data, holds the one game, routes between screens and runs actions.
 import { createEngine, GameError } from '../engine/index.js';
-import { html, money } from './dom.js';
+import { html, setPortrait } from './dom.js';
 import { clearGame, loadBest, loadGame, recordLife, saveGame } from './store.js';
 import * as home from './screen-home.js';
 import * as list from './screen-peaks.js';
@@ -11,40 +11,38 @@ const app = document.getElementById('app');
 const toastBox = document.getElementById('toast');
 const dialog = document.getElementById('confirm');
 const SCREENS = {
-  title: home.title, credits: home.credits, birth: home.birth, hub: home.hub, passing: hill.passing,
-  peaks: list.peaks, peak: list.peak, passport: list.passport, climb: hill.climb, work: admin.work, obituary: admin.obituary,
+  title: home.title, credits: home.credits, birth: home.birth, hub: home.hub, cutaway: admin.cutaway,
+  challenge: hill.challenge, summit: hill.summit, peaks: list.peaks, peak: list.peak, passport: list.passport,
+  work: admin.work, obituary: admin.obituary,
 };
 const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
 
 let engine;
 let data;
 let s = null; // engine state
-let ui = {}; // saved alongside it: the birth card or a summit is showing
+let ui = {}; // saved alongside it: whether the birth card is showing
 let view = { name: 'title', arg: null };
-let scene = null; // a moment in progress (years passing, the walk up); never saved
+let stopChallenge = null; // ends the test of timing in progress; its progress is never saved
 let note = ''; // said once, on the next screen
-let shownClimb = null; // where the climber was last drawn
 let depth = 0;
 const noFilters = () => ({ area: '', now: false });
 let filters = noFilters();
 let shown = '';
-let shownAt = 0;
+let turnedAt = 0;
 let listScroll = 0;
 let rewinding = false;
 const summits = new Map();
 
 const seed = () => crypto.getRandomValues(new Int32Array(1))[0];
-const context = () => ({ engine, data, s, ui, view, scene, note, filters, shown: shownClimb, best: loadBest() });
+const context = () => ({ engine, data, s, ui, view, note, filters, best: loadBest() });
 const peakById = (id) => data.mountains.find((m) => m.id === id);
 
 // Some states of the game override whatever page was asked for.
 function screenName() {
   if (view.name === 'title' || view.name === 'credits') return view.name;
   if (!s) return 'title';
-  if (scene) return scene.type === 'years' ? 'passing' : 'climb';
-  if (s.phase === 'event') return 'passing';
-  if (s.phase === 'barrier') return 'climb';
   if (s.phase === 'dead') return 'obituary';
+  if (s.phase !== 'hub') return s.phase; // cutaway, challenge, summit
   if (ui.birth) return 'birth';
   if (view.name === 'peak' && !peakById(view.arg)) return 'hub';
   return ['peaks', 'peak', 'passport', 'work'].includes(view.name) ? view.name : 'hub';
@@ -53,56 +51,48 @@ function screenName() {
 // The picture says where its own summit is, when it knows.
 function summitOf(id) {
   if (!summits.has(id)) {
-    summits.set(id, [200, 100]);
-    fetch(new URL(`../../assets/peaks/${encodeURIComponent(id)}.svg`, import.meta.url))
+    summits.set(id, fetch(new URL(`../../assets/peaks/${encodeURIComponent(id)}.svg`, import.meta.url))
       .then((res) => (res.ok ? res.text() : ''))
       .then((svg) => {
         const ridge = svg.match(/data-peak="([^"]+)"/)?.[1].trim().split(/\s+/).map(Number);
-        if (!ridge?.every(Number.isFinite)) return;
+        if (!ridge?.every(Number.isFinite)) return [200, 100];
         const top = Math.min(...ridge);
         const x = (ridge.indexOf(top) + ridge.lastIndexOf(top)) / 2 / (ridge.length - 1) * 400;
-        summits.set(id, [Math.max(70, Math.min(330, x)), Math.max(45, top)]);
-        if (shown.startsWith('climb') && shownClimb?.peakId === id) render();
+        return [Math.max(70, Math.min(330, x)), Math.max(45, top)];
       })
-      .catch(() => {});
+      .catch(() => [200, 100]));
   }
   return summits.get(id);
 }
 
-const HALFWAY = .55; // where a barrier stops the climber
-
-// A summit reached is moved off the engine's books at once, and shown on the hub.
-function collect() {
-  if (scene || s?.phase !== 'summit') return;
-  ui = { summit: s.summit };
-  s = engine.continue(s);
-  save();
+// The age on a cutaway counts up while the lines arrive.
+function countAge() {
+  const { from, to } = s.cutaway;
+  const out = app.querySelector('#age');
+  const length = calm.matches ? 0 : Math.min(1400, 350 * (to - from));
+  const began = performance.now();
+  const count = (now) => {
+    if (!out.isConnected) return;
+    const t = length ? Math.max(0, Math.min(1, (now - began) / length)) : 1;
+    out.textContent = Math.round(from + (to - from) * t);
+    if (t < 1) requestAnimationFrame(count);
+  };
+  requestAnimationFrame(count);
 }
 
 function render() {
-  collect();
   const name = screenName();
-  let move = null;
-  if (name === 'climb') {
-    const peakId = scene?.peakId ?? s.trip.peakId;
-    const to = scene ? 1 : HALFWAY;
-    const at = shownClimb?.peakId === peakId ? shownClimb.at : 0;
-    shownClimb = { peakId, at, summit: summitOf(peakId) };
-    move = () => {
-      const [x, y] = hill.along(hill.route(shownClimb.summit), to);
-      const dot = app.querySelector('#climber');
-      if (dot) dot.style.transform = `translate(${x}px,${y}px)`;
-      shownClimb.at = to;
-    };
-  }
   const key = `${name}:${name === 'peak' ? view.arg : ''}`;
   const same = key === shown;
+  // A challenge in progress is left alone.
+  if (same && name === 'challenge') return;
+  stopChallenge?.();
+  stopChallenge = null;
   const focused = document.activeElement?.dataset;
   const refocus = focused && { act: focused.act, arg: focused.arg };
   const scroll = window.scrollY;
   app.innerHTML = String(SCREENS[name](context()));
   app.dataset.screen = name;
-  app.dataset.busy = scene ? 'true' : 'false';
   if (same) {
     window.scrollTo(0, scroll);
     const again = [...app.querySelectorAll('[data-act]')].find((el) => el.dataset.act === refocus?.act && el.dataset.arg === refocus?.arg && !el.disabled);
@@ -111,11 +101,17 @@ function render() {
     window.scrollTo(0, name === 'peaks' ? listScroll : 0);
     if (shown) app.querySelector('h1')?.focus({ preventScroll: true });
   }
-  shownAt = performance.now();
+  if (!same) turnedAt = performance.now();
   shown = key;
-  if (move) {
-    app.querySelector('#climber')?.getBoundingClientRect(); // settle the old position first
-    requestAnimationFrame(move);
+  if (name === 'cutaway' && !same) countAge();
+  if (name === 'challenge') {
+    const { peakId, kind, moves } = s.challenge;
+    stopChallenge = hill.play(app.firstElementChild, {
+      kind, moves, grade: peakById(peakId).grade, age: s.age, calm: calm.matches, summit: summitOf(peakId),
+      done: (slips) => {
+        try { advance(engine.finishChallenge(s, slips)); } catch (error) { fail(error); }
+      },
+    });
   }
 }
 
@@ -175,7 +171,7 @@ function goHome() {
   }
 }
 
-// Back to the hub without dropping a moment in progress.
+// Back to the hub's place in history, before drawing what happens next.
 function rewind() {
   view = { name: 'hub', arg: null };
   listScroll = 0;
@@ -200,78 +196,21 @@ function swap(name, arg = null) {
 function beginLife(state) {
   s = state;
   ui = { birth: true };
-  scene = null;
   note = '';
-  shownClimb = null;
+  shown = '';
   filters = noFilters();
   save();
-  shown = '';
   goHome();
 }
 
-// Ends whatever moment is in progress and shows what came of it.
-function finishScene() {
-  if (!scene) return;
-  const { then } = scene;
-  clearTimeout(scene.timer);
-  cancelAnimationFrame(scene.frame);
-  scene = null;
-  then();
-}
-
-// The climber walks to the top; then the stamp.
-function walkUp(peakId, said = '') {
-  note = said;
-  scene = { type: 'walk', peakId, then: () => { note = ''; shownClimb = null; render(); } };
-  render();
-  scene.timer = setTimeout(finishScene, calm.matches ? 400 : said ? 1800 : 1300);
-}
-
-// Counts the years off on screen.
-function countYears(from, passed, trip, said, then) {
-  const steps = [from, ...passed.years];
-  note = said;
-  scene = { type: 'years', start: from, trip, then };
-  render();
-  const length = calm.matches ? 0 : Math.min(1500, 500 + 200 * passed.years.length);
-  const began = performance.now();
-  const count = (now) => {
-    if (!scene) return;
-    const t = length ? Math.min(1, (now - began) / length) : 1;
-    const x = t * (steps.length - 1);
-    const i = Math.min(steps.length - 2, Math.floor(x));
-    app.querySelector('#p-age').textContent = steps[Math.round(x)].age;
-    app.querySelector('#p-cash').textContent = money(steps[i].cash + (steps[i + 1].cash - steps[i].cash) * (x - i));
-    if (t < 1) scene.frame = requestAnimationFrame(count);
-  };
-  scene.frame = requestAnimationFrame(count);
-  scene.timer = setTimeout(finishScene, length + (said ? 900 : 350));
-}
-
-// Takes a new state from the engine and plays everything up to the next thing to decide.
-function advance(next, said = '') {
-  const from = { age: s.age, cash: s.cash };
-  const trip = next.trip ?? s.trip ?? (next.summit && { kind: 'climb', peakId: next.summit.peakId });
-  // Whether the years are for the money, or only for getting ready.
-  if (trip?.kind === 'climb') trip.short = engine.quote(s.phase === 'hub' ? s : next, trip.peakId).cost > from.cash;
-  const job = s.career;
+// Takes a new state from the engine and shows whatever it leads to.
+function advance(next) {
   ui = {};
   note = '';
-  shownClimb = null;
   commit(next);
+  shown = '-'; // always a fresh page
   rewind();
-  const arrive = () => {
-    note = '';
-    if (s.phase === 'summit') {
-      walkUp(s.summit.peakId, said);
-      return;
-    }
-    if (s.phase === 'hub') note = [said, s.career !== job ? `You are now a ${jobName(s.career).toLowerCase()}.` : ''].filter(Boolean).join(' ');
-    else if (s.phase === 'barrier') note = said;
-    render();
-  };
-  if (next.passed?.years.length) countYears(from, next.passed, trip, said, arrive);
-  else arrive();
+  render();
 }
 
 const jobName = (id) => data.careers.careers.find((c) => c.id === id).name;
@@ -297,36 +236,34 @@ const actions = {
   },
   peak(id) {
     note = '';
-    if (ui.summit) {
-      ui = {};
-      save();
-    }
     go('peak', id);
   },
   'set-off': () => advance(engine.go(s, view.arg)),
-  event(i) {
-    const said = s.pendingEvent.choices[Number(i)]?.result;
-    advance(engine.answerEvent(s, Number(i)), said);
-  },
-  barrier(answer) {
-    const { peakId } = s.trip;
-    const said = s.barrier[answer].result;
-    const next = engine.answerBarrier(s, answer);
-    ui = {};
-    note = '';
-    commit(next);
-    if (next.phase === 'summit') walkUp(peakId, answer === 'wait' ? `${said} You are ${next.age}.` : said);
-    else render();
-  },
-  job(id) {
-    const next = engine.takeJob(s, id);
-    if (next.trip || next.career === s.career || next.passed) advance(next);
-    else {
-      commit(next);
+  'carry-on': () => {
+    // The job is named when training ends.
+    const next = engine.continue(s);
+    const trained = s.cutaway?.kind === 'training' && next.phase === 'hub';
+    advance(next);
+    if (trained) {
+      note = `You are now a ${jobName(next.career).toLowerCase()}.`;
       render();
     }
   },
-  rest: () => advance(engine.restYear(s)),
+  job(id) {
+    const next = engine.takeJob(s, id);
+    if (next.phase === 'hub') {
+      commit(next);
+      render();
+    } else advance(next);
+  },
+  rest() {
+    const next = engine.restYear(s);
+    advance(next);
+    if (next.phase === 'hub') {
+      note = `A year goes by. You are ${next.age}.`;
+      render();
+    }
+  },
   toggle(key) {
     filters[key] = !filters[key];
     app.querySelector(`[data-act="toggle"][data-arg="${key}"]`).setAttribute('aria-pressed', String(filters[key]));
@@ -359,15 +296,13 @@ actions.reset = () => {
 };
 
 app.addEventListener('click', async (event) => {
-  if (scene) {
-    finishScene();
-    return;
-  }
+  // A tap on a cutaway shows every line at once.
+  app.querySelector('.cutaway')?.classList.add('all');
   const button = event.target.closest('[data-act]');
   if (!button || button.disabled || dialog.open) return;
   const { act, arg } = button.dataset;
-  // A double tap must not answer the next card as well.
-  if ((act === 'barrier' || act === 'event') && performance.now() - shownAt < 300) return;
+  // A double tap on one page must not also press the button on the next.
+  if (act === 'carry-on' && performance.now() - turnedAt < 350) return;
   try {
     await actions[act]?.(arg);
   } catch (error) {
@@ -389,15 +324,10 @@ app.addEventListener('error', (event) => {
 
 window.addEventListener('popstate', (event) => {
   if (rewinding) {
-    rewinding = false;
-    render();
+    rewinding = false; // the page is already drawn
     return;
   }
   if (dialog.open) dialog.close('no');
-  if (scene) {
-    clearTimeout(scene.timer);
-    scene = null;
-  }
   depth = event.state?.depth ?? 0;
   view = { name: event.state?.name ?? 'title', arg: event.state?.arg ?? null };
   try { render(); } catch (error) { fail(error); }
@@ -413,6 +343,8 @@ async function boot() {
   const loaded = await Promise.all(names.map(json));
   data = Object.fromEntries(names.map((n, i) => [n, loaded[i]]));
   engine = createEngine(data);
+  // The game is playable without faces.
+  await import('./portrait.js').then((m) => setPortrait(m.portrait)).catch(() => {});
 
   const { game, corrupt } = loadGame(data);
   if (game) ({ state: s, ui } = game);

@@ -25,7 +25,11 @@ export function html(strings, ...values) {
 export const money = (n) => `${n < 0 ? '−' : ''}£${Math.abs(Math.round(n)).toLocaleString('en-GB')}`;
 export const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
-export const years = (n) => plural(n, 'year');
+export const years = (n) => (n === 0 ? 'Now' : plural(n, 'year'));
+export const signed = (n) => `${n > 0 ? '+' : ''}${money(n)}`;
+
+// Markup from a trusted source of our own (the portrait drawer).
+export const raw = (markup) => new Safe(markup);
 
 // Grades are never shown as numbers: each kind of mountain has a name.
 export const kind = (peak) => KINDS[peak.grade];
@@ -44,6 +48,13 @@ export const stamp = (label, cls = '') => html`<span class="stamp ${cls}">
     <path class="thin" d="M22 29C70 18 134 17 179 24c4 22 4 50 1 72-48 7-112 8-157 2-5-22-5-48-1-69z"/>
     <text x="100" y="71" text-anchor="middle" textLength="${Math.min(140, label.length * 24)}" lengthAdjust="spacingAndGlyphs">${label}</text>
   </svg></span>`;
+
+// The face of the person whose life this is.
+let draw = null;
+export const setPortrait = (fn) => { draw = fn; };
+export const face = (look, age, cls = '') => html`<span class="face ${cls}">${draw && look
+  ? raw(draw(look, age))
+  : raw('<svg viewBox="0 0 200 240" aria-hidden="true"><path fill="#c9b994" d="M0 0h200v240H0z"/><circle cx="100" cy="96" r="50" fill="#8a8270"/><path fill="#8a8270" d="M20 240c6-60 40-84 80-84s74 24 80 84z"/></svg>')}</span>`;
 
 export const topbar = (title, { back = true } = {}) => html`<header class="topbar">
   ${back ? html`<button class="back" data-act="back" aria-label="Back">←</button>` : html`<span></span>`}

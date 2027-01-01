@@ -1,39 +1,46 @@
 // Everything that makes years pass: going for a mountain, training, resting.
 import { CONFIG } from './config.js';
 import { price, quote, saving } from './rules.js';
+import { birthdayLines, lifeLine, workLine } from './story.js';
 import { GameError, assertPhase, clone, find } from './util.js';
-import { random, weighted } from './rng.js';
-
-function lifeEvent(data, s) {
-  if (s.age - s.lastEventAge < CONFIG.events.gap || random(s) >= CONFIG.events.chance) return null;
-  const pool = (data.events.life ?? []).filter((e) => {
-    const w = e.when ?? {};
-    return !(w.minAge > s.age) && !(w.maxAge < s.age) && !(w.minCash > s.cash)
-      && (!w.career || w.career.includes(s.career)) && !s.seen.includes(e.id);
-  });
-  if (!pool.length) return null;
-  const { id, text, choices } = weighted(s, pool);
-  s.seen = [...s.seen, id].slice(-12);
-  s.lastEventAge = s.age;
-  return clone({ id, text, choices });
-}
+import { weighted } from './rng.js';
 
 function die(s) {
   s.phase = 'dead';
   s.death = { age: s.age };
   s.trip = null;
-  s.barrier = null;
-  s.pendingEvent = null;
+  s.challenge = null;
+  s.summit = null;
+  s.cutaway = null;
 }
 
 // Moves on one year. False if it was the last.
-function liveYear(data, s) {
+function liveYear(data, s, earning = true) {
   s.age += 1;
   if (s.age >= s.deathAge) {
     die(s);
     return false;
   }
-  if (s.trip?.kind !== 'train') s.cash += saving(data, s);
+  if (earning) s.cash += saving(data, s);
+  return true;
+}
+
+// Lives years until `done`, then sets the cutaway that tells them. False if they did not survive.
+function stretch(data, s, { kind, subject, done, lifeLimit, earning, note }) {
+  const from = s.age;
+  const cashFrom = s.cash;
+  const life = [];
+  while (!done()) {
+    if (!liveYear(data, s, earning)) return false;
+    const line = lifeLine(data, s, life, lifeLimit(s.age - from));
+    if (line) life.push(line);
+  }
+  const first = note ? { text: note } : workLine(data, s, from);
+  s.cutaway = {
+    kind, ...subject, from, to: s.age, cashFrom, cashTo: s.cash,
+    lines: [...(first ? [first] : []), ...life, ...birthdayLines(from, s.age)],
+  };
+  s.phase = 'cutaway';
   return true;
 }
 
@@ -41,31 +48,31 @@ function firstInArea(data, s, peak) {
   return !data.mountains.some((m) => m.id !== peak.id && m.area === peak.area && s.ticked.includes(m.id));
 }
 
-function summit(data, s, result) {
+function summit(data, s, slips, result) {
   const peak = find(data.mountains, s.trip.peakId, 'mountain');
   const first = firstInArea(data, s, peak);
   s.ticked.push(peak.id);
   s.summit = {
-    peakId: peak.id, age: s.age, cost: s.trip.paid, years: s.age - s.trip.from, firstInArea: first,
-    result: result ?? `You reached the top of ${peak.name}. It has been noted, mainly by you.`,
+    peakId: peak.id, age: s.age, cost: s.trip.paid, years: s.age - s.trip.from, slips, firstInArea: first,
+    result: result ?? data.events.summits?.[peak.id] ?? `You reached the top of ${peak.name}. It has been noted, mainly by you.`,
   };
   s.trip = null;
-  s.barrier = null;
+  s.challenge = null;
   s.phase = 'summit';
 }
 
-function barrierFor(data, s, peak) {
-  const pool = (data.events.barriers ?? []).filter((b) => {
-    const w = b.when ?? {};
+function challengeFor(data, s, peak) {
+  const pool = (data.events.challenges ?? []).filter((c) => {
+    const w = c.when ?? {};
     return !(w.minGrade > peak.grade) && !(w.maxGrade < peak.grade)
       && (!w.setting || w.setting.includes(peak.setting))
       && (!w.area || w.area.includes(peak.area))
       && (!w.peak || w.peak.includes(peak.id));
   });
   if (!pool.length) return null;
-  // A story written for this mountain or this sort of ground beats a general one.
-  const weight = (b) => (b.when?.peak ? 8 : b.when?.setting || b.when?.area ? 3 : 1);
-  return weighted(s, pool.map((b) => ({ b, weight: weight(b) }))).b;
+  // A difficulty written for this mountain or this sort of ground beats a general one.
+  const weight = (c) => (c.when?.peak ? 1000 : c.when?.setting || c.when?.area ? 3 : 1);
+  return weighted(s, pool.map((c) => ({ c, weight: weight(c) }))).c;
 }
 
 // The money is ready: pay it and set off.
@@ -75,50 +82,12 @@ function depart(data, s) {
   s.cash -= cost;
   s.trip.paid = cost;
   if (gear) s.gear = true;
-  const card = peak.grade >= CONFIG.climb.barrierFrom ? barrierFor(data, s, peak) : null;
-  if (!card) return summit(data, s);
-  const step = CONFIG.climb.barrierMin;
-  const cash = Math.max(step, Math.round((peak.price * CONFIG.climb.barrierShare) / step) * step);
-  s.barrier = {
-    text: card.text,
-    pay: { label: card.pay.label, result: card.pay.result, cash, affordable: s.cash >= cash },
-    wait: { label: card.wait.label, result: card.wait.result, years: 1 },
-  };
-  s.phase = 'barrier';
-}
-
-function ready(data, s) {
-  const { trip } = s;
-  if (trip.kind === 'train') return s.age - trip.from >= find(data.careers.careers, trip.jobId, 'job').training.years;
-  const peak = find(data.mountains, trip.peakId, 'mountain');
-  return s.age - trip.from >= CONFIG.climb.years[peak.grade] && s.cash >= price(s, peak).cost;
-}
-
-// Runs years until something needs the player: an event, a barrier, a summit, a new job, or the end.
-function run(data, s) {
-  const start = s.cash;
-  const passed = { from: s.age, to: s.age, saved: 0, years: [] };
-  s.passed = passed;
-  s.phase = 'hub';
-  while (s.trip && !ready(data, s)) {
-    const alive = liveYear(data, s);
-    passed.to = s.age;
-    passed.years.push({ age: s.age, cash: s.cash });
-    passed.saved = s.cash - start;
-    if (!alive) return s;
-    s.pendingEvent = lifeEvent(data, s);
-    if (s.pendingEvent) {
-      s.phase = 'event';
-      return s;
-    }
-  }
-  if (s.trip?.kind === 'climb') depart(data, s);
-  else if (s.trip) {
-    s.career = s.trip.jobId;
-    s.trained.push(s.career);
-    s.trip = null;
-  }
-  return s;
+  s.cutaway = null;
+  const moves = CONFIG.climb.challengeMoves[peak.grade];
+  const card = moves ? challengeFor(data, s, peak) : null;
+  if (!card) return summit(data, s, 0);
+  s.challenge = { peakId: peak.id, text: card.text, kind: card.kind, moves, result: card.result };
+  s.phase = 'challenge';
 }
 
 export function go(data, state, peakId) {
@@ -126,54 +95,50 @@ export function go(data, state, peakId) {
   const q = quote(data, state, peakId);
   if (q.status !== 'ok') throw new GameError(q.reason);
   const s = clone(state);
+  const peak = find(data.mountains, peakId, 'mountain');
   s.summit = null;
   s.trip = { kind: 'climb', peakId, from: s.age };
-  return run(data, s);
-}
-
-export function answerEvent(data, state, i) {
-  assertPhase(state, 'event');
-  const s = clone(state);
-  const choice = s.pendingEvent.choices[i];
-  if (!choice) throw new GameError('That is not one of the choices.');
-  s.cash = Math.max(0, s.cash + (choice.cash ?? 0));
-  s.pendingEvent = null;
-  return run(data, s);
-}
-
-export function answerBarrier(data, state, answer) {
-  assertPhase(state, 'barrier');
-  if (answer !== 'pay' && answer !== 'wait') throw new GameError('That is not one of the choices.');
-  const s = clone(state);
-  const { pay, wait } = s.barrier;
-  if (answer === 'pay') {
-    if (!pay.affordable) throw new GameError('You do not have it. There is always next year.');
-    s.cash -= pay.cash;
-    s.trip.paid += pay.cash;
-    summit(data, s, pay.result);
-  } else if (liveYear(data, s)) summit(data, s, wait.result);
+  const ready = () => s.age - s.trip.from >= CONFIG.climb.years[peak.grade] && s.cash >= price(s, peak).cost;
+  if (ready()) depart(data, s);
+  else {
+    const c = CONFIG.story;
+    stretch(data, s, {
+      kind: 'before', subject: { peakId }, done: ready, earning: true,
+      lifeLimit: (years) => (years >= c.longYears ? c.longLifeLines : c.lifeLines),
+    });
+  }
   return s;
 }
 
-export function cont(state) {
-  assertPhase(state, 'summit');
+export function finishChallenge(data, state, slips) {
+  assertPhase(state, 'challenge');
+  if (!Number.isInteger(slips) || slips < 0 || slips > state.challenge.moves) throw new GameError('That is not how many times you slipped.');
   const s = clone(state);
-  s.summit = null;
-  s.passed = null;
-  s.phase = 'hub';
+  for (let i = 0; i < slips; i++) if (!liveYear(data, s)) return s;
+  summit(data, s, slips, s.challenge.result);
+  return s;
+}
+
+export function cont(data, state) {
+  if (state.phase !== 'summit') assertPhase(state, 'cutaway');
+  const s = clone(state);
+  if (s.phase === 'summit') {
+    const { peakId } = s.summit;
+    const until = s.age + CONFIG.climb.restYears;
+    s.summit = null;
+    stretch(data, s, { kind: 'after', subject: { peakId }, done: () => s.age >= until, earning: true, lifeLimit: () => CONFIG.story.lifeLines });
+  } else if (s.trip) depart(data, s);
+  else {
+    s.cutaway = null;
+    s.phase = 'hub';
+  }
   return s;
 }
 
 export function restYear(data, state) {
   assertPhase(state, 'hub');
   const s = clone(state);
-  const start = s.cash;
-  const alive = liveYear(data, s);
-  s.passed = { from: state.age, to: s.age, saved: s.cash - start, years: [{ age: s.age, cash: s.cash }] };
-  if (alive) {
-    s.pendingEvent = lifeEvent(data, s);
-    if (s.pendingEvent) s.phase = 'event';
-  }
+  liveYear(data, s);
   return s;
 }
 
@@ -199,12 +164,20 @@ export function takeJob(data, state, id) {
   if (job.current) throw new GameError('That is already your job.');
   if (!job.affordable) throw new GameError('You cannot afford the training yet.');
   const s = clone(state);
-  s.passed = null;
   if (job.status === 'now') {
     s.career = id;
     return s;
   }
   s.cash -= job.cost;
-  s.trip = { kind: 'train', jobId: id, from: s.age };
-  return run(data, s);
+  const until = s.age + job.years;
+  const alive = stretch(data, s, {
+    kind: 'training', subject: { jobId: id }, done: () => s.age >= until, earning: false,
+    lifeLimit: () => CONFIG.story.lifeLines,
+    note: find(data.careers.careers, id, 'job').training.note,
+  });
+  if (alive) {
+    s.career = id;
+    s.trained.push(id);
+  }
+  return s;
 }

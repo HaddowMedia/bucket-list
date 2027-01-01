@@ -1,6 +1,6 @@
 // Every tunable number lives here. Keep docs/03-economy-balance.md in step.
 export const CONFIG = {
-  stateVersion: 3,
+  stateVersion: 4,
   startAge: 18,
 
   money: {
@@ -15,18 +15,22 @@ export const CONFIG = {
   },
 
   climb: {
-    years: { 1: 1, 2: 2, 3: 2, 4: 3, 5: 4, 6: 5 }, // preparation
+    years: { 1: 0, 2: 0, 3: 0, 4: 1, 5: 2, 6: 5 }, // preparation
     closes: { 3: 75, 4: 70, 5: 65, 6: 54 },
     gearPrice: 1500,
     gearFrom: 4,
     unlockFrom: 3,
     unlockNeeds: 2, // climbs of the grade below, or harder
-    barrierFrom: 3,
-    barrierShare: 0.15,
-    barrierMin: 50,
+    restYears: 2, // ordinary life after every summit
+    challengeMoves: { 4: 2, 5: 3, 6: 4 }, // grades with a test of timing
   },
 
-  events: { chance: 0.25, gap: 3 },
+  // Cutaway lines. "Long" is a wait before a trip that earns an extra line.
+  story: { lifeChance: 0.4, lifeLines: 2, longYears: 5, longLifeLines: 3, birthdays: [30, 40, 50, 60, 67] },
+
+  // Features of a face: how many of each there are.
+  rareHair: { style: 7, keep: 0.35 }, // the headscarf: seen, but not on one person in ten
+  look: { face: 10, eyes: 10, nose: 10, mouth: 10, hair: 10, skin: 8, hairColour: 6 },
 
   death: { from: 50, curveFrom: 40, base: 0.001, growth: 1.105, certain: 100 },
 

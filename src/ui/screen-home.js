@@ -1,5 +1,5 @@
-// Title, birth, the hub (where a climb also ends) and credits.
-import { html, money, plural, picture, stamp, topbar, years } from './dom.js';
+// Title, birth, the hub and credits.
+import { html, money, plural, picture, face, stamp, topbar, years } from './dom.js';
 
 const find = (list, id) => list.find((x) => x.id === id);
 
@@ -18,12 +18,14 @@ export function title({ data, s, best }) {
       <button class="btn quiet" data-act="go" data-arg="credits">Credits</button>
     </div>
     ${best.lives ? html`<p class="best">Best life: ${plural(best.ticks, 'mountain')}, by ${best.name}.</p>` : ''}
+    <p class="version">Version 4</p>
   </main>`;
 }
 
 export function birth({ s }) {
   return html`<main class="birth">
     <article class="postcard">
+      ${face(s.look, s.age, 'big')}
       <h1 tabindex="-1">${s.name}</h1>
       <p class="lead">${s.birth.text}</p>
     </article>
@@ -46,29 +48,16 @@ function card({ data, s, engine }, slot, id) {
   </button>`;
 }
 
-// The top of the hub straight after a climb.
-function summit({ data, ui }) {
-  const { peakId, result, firstInArea } = ui.summit;
-  const peak = find(data.mountains, peakId);
-  const area = find(data.areas, peak.area);
-  return html`<section class="summit">
-    <div class="hero">${picture(peakId, peak.name, { eager: true })}${stamp('SUMMIT', 'slam')}</div>
-    <h1 tabindex="-1">${peak.name}</h1>
-    ${firstInArea ? html`<p class="moment">First in ${peak.area === 'uk' ? 'the ' : ''}${area.name}</p>` : ''}
-    <p>${result}</p>
-  </section>`;
-}
-
 export function hub(ctx) {
-  const { data, s, engine, ui, note } = ctx;
+  const { data, s, engine, note } = ctx;
   const goals = engine.suggestGoals(s);
   const slots = ['reach', 'stretch', 'dream'].filter((k) => goals[k]);
   const done = s.ticked.length === data.mountains.length;
   const stuck = !done && !data.mountains.some((m) => engine.quote(s, m.id).status === 'ok');
-  return html`<main class="hub ${ui.summit ? 'after' : ''}">
-    ${ui.summit ? summit(ctx) : html`<header class="hubhead">
+  return html`<main class="hub">
+    <header class="hubhead">
       <h1 tabindex="-1">Age ${s.age}</h1><p>${money(s.cash)}</p><p>${s.ticked.length} ticked</p>
-    </header>`}
+    </header>
     ${note ? html`<p class="result" role="status">${note}</p>` : ''}
     <div class="goals">${slots.map((k) => card(ctx, k, goals[k]))}
       ${done ? html`<p class="lead">Every mountain is ticked. You may now live as other people do.</p>` : ''}</div>

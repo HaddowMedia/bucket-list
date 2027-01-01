@@ -39,7 +39,7 @@ export function suggest(data, s) {
   };
 
   // The dream: a famous giant there is still time for. It stays put until climbed or out of reach.
-  const stillTime = (c) => c.q.status === 'ok' || (c.q.status === 'locked' && s.age + 4 * (c.peak.grade - top) + c.q.years < CONFIG.climb.closes[c.peak.grade]);
+  const stillTime = (c) => c.q.status === 'ok' || (c.q.status === 'locked' && s.age + Math.max(7 * (c.peak.grade - top), c.q.years) < CONFIG.climb.closes[c.peak.grade]);
   const famous = (c) => CONFIG.dreams[c.peak.id];
   const dream = pick(
     [(c) => famous(c) && stillTime(c), (c) => c.peak.grade >= 5 && stillTime(c), (c) => stillTime(c) && c.q.status === 'locked', stillTime],
@@ -52,14 +52,14 @@ export function suggest(data, s) {
   const reach = pick(
     [
       // The first mountain is one everybody has heard of, and close.
-      ...(first ? [(c) => startable(c) && c.peak.area === 'uk' && c.q.years === 1] : []),
+      ...(first ? [(c) => startable(c) && c.peak.area === 'uk' && c.q.years === 0] : []),
       (c) => startable(c) && c.q.years <= 2,
       startable,
     ],
     (c) => 1.5 * c.peak.grade + 3 * stepping(c) - 2 * c.q.years - c.variety - (near(c) ? 2 : 0) + 5 * c.luck,
   );
   const stretch = pick(
-    [(c) => startable(c) && c.q.years >= 2 && c.q.years <= 8, startable],
+    [(c) => startable(c) && c.q.years >= 1 && c.q.years <= 8, startable],
     (c) => 2 * c.peak.grade + Math.log(c.peak.price) + 2 * stepping(c) - 0.7 * c.q.years - c.variety - (near(c) ? 2 : 0) + 4 * c.luck,
   );
 

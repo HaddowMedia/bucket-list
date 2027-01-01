@@ -1,8 +1,8 @@
 // Saving and loading. Nothing here may stop the game loading. Older saves are left alone.
 import { CONFIG } from '../engine/index.js';
 
-const SAVE = 'bucketlist.save.v3';
-const BEST = 'bucketlist.best.v3';
+const SAVE = 'bucketlist.save.v4';
+const BEST = 'bucketlist.best.v4';
 
 function read(key) {
   try {
@@ -26,17 +26,18 @@ const num = Number.isFinite;
 function validState(s, data) {
   const has = (list, id) => list.some((x) => x.id === id);
   const peak = (id) => has(data.mountains, id);
-  const button = (c) => typeof c?.label === 'string';
-  const trip = (t) => (t?.kind === 'train' ? has(data.careers.careers, t.jobId) : peak(t?.peakId));
+  const job = (id) => has(data.careers.careers, id);
+  const cutaway = (c) => c && ['after', 'before', 'training'].includes(c.kind) && (c.kind === 'training' ? job(c.jobId) : peak(c.peakId))
+    && ['from', 'to', 'cashFrom', 'cashTo'].every((k) => num(c[k])) && Array.isArray(c.lines) && c.lines.every((l) => typeof l?.text === 'string');
   return s && s.version === CONFIG.stateVersion
-    && ['hub', 'event', 'barrier', 'summit', 'dead'].includes(s.phase)
+    && ['hub', 'cutaway', 'challenge', 'summit', 'dead'].includes(s.phase)
     && ['rng', 'age', 'cash', 'deathAge'].every((k) => num(s[k]))
     && typeof s.name === 'string' && typeof s.birth?.text === 'string'
-    && has(data.locations, s.location) && has(data.careers.careers, s.career)
+    && s.look && ['face', 'eyes', 'nose', 'mouth', 'hair', 'skin', 'hairColour'].every((k) => num(s.look[k]))
+    && has(data.locations, s.location) && job(s.career)
     && ['ticked', 'inherited'].every((k) => Array.isArray(s[k]) && s[k].every(peak))
-    && Array.isArray(s.trained) && Array.isArray(s.seen) && Array.isArray(s.ancestors)
-    && (s.phase !== 'event' || (typeof s.pendingEvent?.text === 'string' && s.pendingEvent.choices?.every(button)))
-    && (s.phase !== 'barrier' || (typeof s.barrier?.text === 'string' && button(s.barrier.pay) && button(s.barrier.wait) && trip(s.trip)))
+    && (s.phase !== 'cutaway' || cutaway(s.cutaway))
+    && (s.phase !== 'challenge' || (peak(s.challenge?.peakId) && ['timing', 'breath'].includes(s.challenge.kind) && num(s.challenge.moves) && typeof s.challenge.text === 'string'))
     && (s.phase !== 'summit' || peak(s.summit?.peakId))
     && (s.phase !== 'dead' || num(s.death?.age));
 }

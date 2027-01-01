@@ -28,7 +28,7 @@ Grades 1-3 go straight to the summit. Nothing silly stands in the way of Arthur'
 One real, named difficulty ("The Hinterstoisser Traverse. One rope, no way back.") and a short test of timing played on the mountain's own picture:
 - **Timing** (rock, ice, ridges): a marker sweeps; tap when it is inside the band.
 - **Breath** (altitude, snow): hold to breathe in, let go inside the band.
-Moves: grade 4: 2, grade 5: 3, grade 6: 4, each a little quicker. **A slip costs a year**, then you carry on from there. You always reach the top. It is skill, not luck; no dice. Takes 5-12 seconds.
+Moves: grade 4: 2, grade 5: 3, grade 6: 4, each a little quicker. **A slip costs a year**, but the move is behind you, so the worst climb costs one year a move. You always reach the top. It is skill, not luck; no dice. Takes 5-12 seconds.
 
 ### Cutaway (after every mountain, and while preparing)
 A quiet page between mountains. Portrait, a little older. "Since Arthur's Seat", ages from and to, then 2-4 short lines appearing one by one: what the work was like, what life did (some with money, shown exactly), a birthday that matters, and what was saved. One button. No decisions. This is where the story and the jokes live.

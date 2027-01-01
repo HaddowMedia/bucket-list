@@ -14,7 +14,8 @@ No dependencies at runtime or build time. Node 22 for tools and tests. PNG decod
 
 **events.json**: `{challenges:[...], work:{...}, retired:[...], life:[...]}`
 - challenge (grade 4+): `{id, when:{setting?, area?, peak?, minGrade?, maxGrade?}, kind:"timing"|"breath", text, result}`; result is the summit line
-- work: `{careerId: [lines]}`, what those years at work were like; `{years}` may be used ("{years} years")
+- summits: `{peakId: line}` for grades 1-3
+- work: `{careerId: [lines], any: [lines]}`, what those years at work were like; `{years}` may be used ("{years} years")
 - retired: `[lines]`
 - life: `{id, when:{minAge?, maxAge?, career?:[..], minCash?}, text, cash}`; cash may be 0. Text says what happened, complete in itself.
 
