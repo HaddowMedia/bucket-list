@@ -8,18 +8,18 @@ No dependencies at runtime or build time. Node 22 for tools and tests. PNG decod
 
 **locations.json** array: `{id, name, region, rent, payFactor, weight, blurb}`; `weight` = birth likelihood; `region` is a UK label used only by life events.
 
-**births.json** parent backgrounds: `{id, parents, tier:1-5, cash:[min,max], places:[locationId]|"any", weight, item}`. `parents` is past tense and follows "{A} and {B} ": "kept a chip shop in {place}." ({place} once). `item` is what they left besides money.
+**professions.json** (replaces careers.json and births.json): `[{id, name, shape:"steady"|"slow", left:[min,max], rungs:[{name, pay, years, cost} x3]}]`. `left` is what a parent in this trade leaves; the inheritance is both parents' added up. The first rung needs no training.
+
+**parents.json**: `{professionId: {lines:[3], items:[3]}}`. A line is past tense and follows a first name: "drove the 49 for thirty years and never once waved back." Items complete "They left you ".
 
 **promises.json**: `{peakId: {parents:[lines], child:[lines]}}` for every possible promise: why they never climbed it. `parents` about two people ("they"); `child` about one parent, who is the last player ("they").
-
-**careers.json**: `{careers:[{id, name, pay, training:null|{years, cost, note}, blurb}]}`. One pay figure per job. No fitness, leave or course fields.
 
 **events.json**: `{challenges:[...], work:{...}, retired:[...], life:[...]}`
 - challenge (grade 4+): `{id, when:{setting?, area?, peak?, minGrade?, maxGrade?}, kind:"timing"|"breath", text, result}`; result is the summit line
 - summits: `{peakId: line}` for grades 1-3
-- work: `{careerId: [lines], any: [lines]}`, what those years at work were like; `{years}` may be used ("{years} years")
+- work: `{professionId: [lines], any: [lines]}`, what those years at work were like; `{years}` may be used ("{years} years")
 - retired: `[lines]`
-- life: `{id, when:{minAge?, maxAge?, career?:[..], minCash?}, text, cash}`; cash may be 0. Text says what happened, complete in itself.
+- life: `{id, when:{minAge?, maxAge?, profession?:[..], minCash?}, text, cash}`; cash may be 0. Text says what happened, complete in itself.
 
 ## Engine API (`src/engine/index.js`)
 Pure: `(state, ...) -> new state`. Plain JSON state. `createEngine(data)`, `data = {areas,mountains,locations,births,careers,events}`.
@@ -38,8 +38,10 @@ Pure: `(state, ...) -> new state`. Plain JSON state. `createEngine(data)`, `data
 - `s.goal = {peakId, from:'parents'|'own'}` or null; `s.promise` = the inherited peakId
 - `path(s)` -> `{peakId, from, status:'climbing'|'ready'|'none', steps:[{grade, kind, need, done}], next:'plain sentence', cost, closes}`
 - `suggestGoals(s)` -> `[{peakId, quote, step:boolean}]`, up to 3, all startable while any are, at least one a step on the path when one is possible
-- `suggestJobs(s)` -> up to 2 of `jobs(s)`, each better paid and worth the training before retirement, with `gain` (extra saved a year)
-- `jobs(s)` -> `[{id, name, saves, current, status:'now'|'train', years, cost, affordable, blurb}]` sorted by `saves`; `takeJob(s, id)` (training runs its years at once, like `go`)
+- `newLife` / `newHeir` -> `phase:'choose'`, `s.choices = [{professionId, name, parent:first name|null, shape, first, top, savesNow, savesTop, years, cost}]` (always 2)
+- `chooseProfession(s, id)` -> `phase:'hub'`; sets `s.profession`, `s.rung = 0`
+- `job(s)` -> `{name, saves}`; `promotion(s)` -> `{name, years, cost, saves, gain, affordable}` or null at the top or when it cannot finish before retirement
+- `promote(s)` -> training years -> `'cutaway'` (kind `training`, with `job` = the new rung's name)
 - `restYear(s)` lives one year (only offered when nothing can be started); `obituary(s)`
 - Illegal actions throw `GameError` with a player-readable message. RNG: mulberry32 in `s.rng`, used for birth, which event appears, and age at death only.
 
@@ -50,4 +52,4 @@ Pure: `(state, ...) -> new state`. Plain JSON state. `createEngine(data)`, `data
 `src/ui/graves.js`: `graves({look, stones, seed}) -> SVG string`, pure, under 25 KB, viewBox 0 0 400 320.
 
 ## Saves
-localStorage key `bucketlist.save.v5` (current life) and `bucketlist.best.v5`. Save after every action. A corrupt or old save must never stop the game loading.
+localStorage key `bucketlist.save.v6` (current life) and `bucketlist.best.v6`. Save after every action. A corrupt or old save must never stop the game loading.

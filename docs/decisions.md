@@ -44,5 +44,10 @@
 - **Starter jobs save little** (default), so a better job is what makes the promise possible.
 - **The opening is two pages** (default): the graves, then the mountain.
 
+## 2027-01-02, after fifth play test
+- **Owner:** the profession should be picked at the start, as a decision, linked to the parents' professions, two options per newborn.
+- **Each parent has a trade; follow one, for life** (default reading). "Earn more" becomes the next rung of that trade; the job list and changing trade are removed.
+- **One steady, one slow-burning trade in every pair** (default), so neither is the obvious answer.
+
 ## Open for the owner (default in use)
 Number of peaks: 60. Era: modern. Next chapter: undecided. Monetisation: none. Name: *Bucket List*.
