@@ -1,13 +1,15 @@
 // One mountain, the list of them all, and the passport.
-import { html, money, picture, stamp, topbar, years, kind } from './dom.js';
+import { html, money, picture, located, facts, metres, stamp, topbar, years, kind } from './dom.js';
 
 export function peak({ data, s, engine, view }) {
   const p = data.mountains.find((m) => m.id === view.arg);
   const q = engine.quote(s, p.id);
   return html`${topbar(p.name)}<main class="sheet">
-    <div class="hero">${picture(p.id, `${p.name}, drawn as a travel poster`, { eager: true })}${s.ticked.includes(p.id) ? stamp('TICKED', 'corner') : ''}</div>
-    <p class="kicker">${kind(p)} · ${p.country}${s.goal?.peakId === p.id ? (s.goal.from === 'parents' ? ' · The promise' : ' · Your goal') : ''}</p>
-    <p class="lead">${p.blurb}</p>
+    <div class="hero">${located(p, `${p.name}, drawn as a travel poster`)}${s.ticked.includes(p.id) ? stamp('TICKED', 'corner') : ''}</div>
+    <p class="kicker">${kind(p)}${s.goal?.peakId === p.id ? (s.goal.from === 'parents' ? ' · The promise' : ' · Your goal') : ''}</p>
+    ${facts(p)}
+    <p class="lead">${p.why}</p>
+    <p class="aside">${p.blurb}</p>
     <div class="actions dock">${q.status === 'ok' ? html`
       <button class="btn primary" data-act="set-off">Go · ${money(q.cost)} · ${years(q.years)}</button>
       ${q.gear ? html`<p class="fine">Includes climbing gear, ${money(q.gear)}. Yours for life.</p>` : ''}`
@@ -29,7 +31,7 @@ export function peakRows({ data, s, engine, filters: f }) {
     .map(([area, list]) => html`<h2>${area.name}</h2><ul class="peaklist">${list.map(({ peak, q }) => html`<li>
       <button class="row" data-act="peak" data-arg="${peak.id}">
         <span class="thumb">${picture(peak.id)}${q.status === 'ticked' ? stamp('TICK', 'mini') : ''}</span>
-        <span class="rowtext"><b>${peak.name}</b><span class="kind">${kind(peak)}</span>
+        <span class="rowtext"><b>${peak.name}</b><span class="kind">${kind(peak)}</span><span class="kind">${peak.country} · ${metres(peak)}</span>
           ${q.status === 'ok' ? html`<span>${money(q.cost)} · ${years(q.years)}</span>`
           : q.status === 'ticked' ? html`<em>Ticked</em>` : html`<span class="closed">${q.reason}</span>`}
         </span></button></li>`)}</ul>`);

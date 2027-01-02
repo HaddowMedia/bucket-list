@@ -37,6 +37,8 @@ const FIELDS = {
   weeks: int(1, 52),
   setting: v => SETTINGS.includes(v),
   blurb: text,
+  where: text,
+  why: text,
 };
 
 const errors = [], flags = [], skipped = [];

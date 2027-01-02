@@ -263,7 +263,7 @@ async function play(browser, url, size, reducedMotion) {
 
   await page.goto(url);
   await page.waitForSelector('#app[data-screen=title]');
-  assert.strictEqual(await page.textContent('.version'), 'Version 6');
+  assert.strictEqual(await page.textContent('.version'), 'Version 6.1');
   await shot('title');
   await click('[data-act=go][data-arg=credits]');
   await shot('credits');
@@ -289,6 +289,11 @@ async function play(browser, url, size, reducedMotion) {
   assert.strictEqual(await page.textContent('.vow h1'), byId(born.promise).name);
   await page.reload();
   await page.waitForSelector('#app[data-screen=vow]');
+  const vowPeak = byId(born.promise);
+  assert.match(await page.textContent('.facts'), new RegExp(`${vowPeak.country}.*${vowPeak.height.toLocaleString('en-GB')} m`, 's'));
+  assert.strictEqual(await page.textContent('.why'), vowPeak.why);
+  assert.strictEqual(await page.locator('.locator svg').count(), 1);
+  assert(await inView('.parents'), `${tag} the vow page needs no scrolling`);
   await shot('vow', { wait: 2200 });
   assert(await inView('[data-act=begin]'), `${tag} Begin is on screen`);
   await page.waitForTimeout(370);

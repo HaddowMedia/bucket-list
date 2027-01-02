@@ -1,6 +1,6 @@
 // Title, the opening pages, the hub and credits.
 import { CONFIG } from '../engine/index.js';
-import { html, money, plural, picture, face, graveside as scene, stamp, topbar, years, kind, jobDeal } from './dom.js';
+import { html, money, plural, picture, located, facts, face, graveside as scene, stamp, topbar, years, kind, jobDeal } from './dom.js';
 
 const find = (list, id) => list.find((x) => x.id === id);
 
@@ -19,7 +19,7 @@ export function title({ data, s, best }) {
       <button class="btn quiet" data-act="go" data-arg="credits">Credits</button>
     </div>
     ${best.lives ? html`<p class="best">Best life: ${plural(best.ticks, 'mountain')}, by ${best.name}.</p>` : ''}
-    <p class="version">Version 6</p>
+    <p class="version">Version 6.1</p>
   </main>`;
 }
 
@@ -41,9 +41,11 @@ export function graveside({ s }) {
 export function vow({ data, s }) {
   const promise = find(data.mountains, s.promise);
   return html`<main class="graveside vow">
-    <div class="open">${picture(promise.id, promise.name, { eager: true })}</div>
+    <div class="open">${located(promise, promise.name)}</div>
     <p class="kicker">The mountain they never climbed</p>
     <h1 tabindex="-1">${promise.name}</h1>
+    ${facts(promise)}
+    <p class="why">${promise.why}</p>
     <p class="parents">${s.origin.promiseText}</p>
     <div class="actions dock"><button class="btn primary" data-act="begin">Carry on</button></div>
   </main>`;
@@ -100,8 +102,8 @@ function climbRow({ data, s }, { peakId, quote: q, step }) {
   return html`<li><button class="row goal" data-act="peak" data-arg="${peakId}">
     <span class="thumb">${picture(peakId, '', { eager: true })}</span>
     <span class="rowtext"><b>${peak.name}</b>
-      <span>${kind(peak)} · <strong>${money(q.cost)}</strong></span>
-      ${q.status === 'ok' ? html`<span class="${q.years ? 'wait' : 'ready'}">${when(q, s.cash)}</span>` : html`<span class="closed">${q.reason}</span>`}
+      <span>${kind(peak)} · ${peak.country}</span>
+      ${q.status === 'ok' ? html`<span class="${q.years ? 'wait' : 'ready'}"><strong>${money(q.cost)}</strong> · ${when(q, s.cash)}</span>` : html`<span class="closed">${q.reason}</span>`}
       ${!step || !goal ? '' : html`<em>${goal.id === peakId ? (s.goal.from === 'parents' ? 'This is the promise' : 'This is your goal') : `A step towards ${goal.name}`}</em>`}
     </span></button></li>`;
 }
@@ -148,6 +150,7 @@ export function credits() {
   return html`${topbar('Credits')}<main class="credits">
     <h2>Mountain shapes</h2>
     <p>Drawn from Mapzen/Tilezen Terrain Tiles on AWS Open Data and their source providers, including SRTM, GMTED2010, NED, EU-DEM, ArcticDEM and ETOPO1.</p>
+    <p>Small maps made with Natural Earth.</p>
     <p class="fine">EU-DEM was produced using Copernicus data funded by the European Union. UK terrain includes Environment Agency data © Crown copyright.</p>
     <h2>Not advice</h2>
     <p>This is a game. Its prices and remarks are not mountaineering advice. Real mountains require a map, a forecast and someone who knows where you are.</p>

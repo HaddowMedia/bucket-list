@@ -50,5 +50,9 @@
 - **One steady, one slow-burning trade in every pair** (default), so neither is the obvious answer.
 - **Steady is surer, slow is richer** (default): the first tuning made slow better at everything and was redone.
 
+## 2027-01-02, after sixth play test
+- **Owner:** had never heard of the Eiger. Keep it, but show country, height in metres and a small corner map with a pin.
+- **Each mountain also says why it matters** (default), before the joke. Shown on the promise page and the mountain page; lists show country and height.
+
 ## Open for the owner (default in use)
 Number of peaks: 60. Era: modern. Next chapter: undecided. Monetisation: none. Name: *Bucket List*.

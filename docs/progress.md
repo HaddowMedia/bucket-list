@@ -14,3 +14,5 @@ Live: http://haddowmedia.co.uk/bucket-list/ (offline install needs HTTPS)
 
 ## Next
 Owner plays v6. Watch for: is the trade choice a real dilemma; is the promise too easy; challenge difficulty on a real phone.
+
+- v6.1: every mountain shows country, height, corner map with pin, and why it is famous.

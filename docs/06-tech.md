@@ -4,7 +4,7 @@ No dependencies at runtime or build time. Node 22 for tools and tests. PNG decod
 ## Data formats
 **areas.json**: `{id, name}` for `uk, europe, africa, asia, himalaya, north-america, south-america, oceania, antarctica`.
 
-**mountains.json** array: `{id, chapter:"world-mountains", name, country, area, height, lat, lon, grade:1-6, price, weeks, setting:"temperate|rock|alpine|volcano|desert|jungle|ice|himalaya", blurb}`. Image is always `assets/peaks/<id>.svg`.
+**mountains.json** array: `{id, chapter:"world-mountains", name, country, area, height, lat, lon, grade:1-6, price, weeks, setting:"temperate|rock|alpine|volcano|desert|jungle|ice|himalaya", blurb, where, why}`. `where` = place within the country (max 7 words), `why` = why it is famous or hard, for someone who has never heard of it (max 28 words). `src/ui/map.js` draws the locator map from `lat`/`lon`. Image is always `assets/peaks/<id>.svg`.
 
 **locations.json** array: `{id, name, region, rent, payFactor, weight, blurb}`; `weight` = birth likelihood; `region` is a UK label used only by life events.
 

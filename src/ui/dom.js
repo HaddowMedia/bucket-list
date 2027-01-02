@@ -1,6 +1,7 @@
 // Escape-by-default HTML templates and small shared pieces.
 
 import { KINDS } from '../engine/rules.js';
+import { locator } from './map.js';
 
 class Safe {
   constructor(value) { this.value = value; }
@@ -40,6 +41,14 @@ const asset = (path) => new URL(`../../${path}`, import.meta.url).href;
 export const picture = (id, alt = '', { eager = false, cls = '' } = {}) => html`<span class="pic ${cls}"><img
   src="${asset(`assets/peaks/${encodeURIComponent(id)}.svg`)}" alt="${alt}" width="400" height="300"
   loading="${eager ? 'eager' : 'lazy'}" decoding="async"></span>`;
+
+export const metres = (peak) => `${peak.height.toLocaleString('en-GB')} m`;
+
+// The picture with a small map in the corner, for anyone who has never heard of the place.
+export const located = (peak, alt) => html`${picture(peak.id, alt, { eager: true })}<span class="locator">${raw(locator({ ...peak, name: escapeText(peak.name), country: escapeText(peak.country) }))}</span>`;
+
+// Country and height, then where in the country.
+export const facts = (peak) => html`<p class="facts"><b>${peak.country}</b><b>${metres(peak)}</b><span>${peak.where}</span></p>`;
 
 // The hand-drawn rubber stamp.
 export const stamp = (label, cls = '') => html`<span class="stamp ${cls}">
