@@ -1,4 +1,4 @@
-// Title, the graveside, the hub and credits.
+// Title, the opening pages, the hub and credits.
 import { CONFIG } from '../engine/index.js';
 import { html, money, plural, picture, face, graveside as scene, stamp, topbar, years, kind, jobDeal } from './dom.js';
 
@@ -19,7 +19,7 @@ export function title({ data, s, best }) {
       <button class="btn quiet" data-act="go" data-arg="credits">Credits</button>
     </div>
     ${best.lives ? html`<p class="best">Best life: ${plural(best.ticks, 'mountain')}, by ${best.name}.</p>` : ''}
-    <p class="version">Version 5</p>
+    <p class="version">Version 6</p>
   </main>`;
 }
 
@@ -33,7 +33,7 @@ export function graveside({ s }) {
     <div class="who">${face(s.look, s.age, 'small')}<h1 tabindex="-1">${s.name}<small>Age ${s.age}</small></h1></div>
     <p class="parents">${text}</p>
     <p class="left"><b>${money(s.cash)}</b> ${stones.length > 1 ? 'and all the money they had' : 'after tax'}</p>
-    <div class="actions dock"><button class="btn primary" data-act="begin">${s.promise ? 'Carry on' : 'Begin'}</button></div>
+    <div class="actions dock"><button class="btn primary" data-act="begin">Carry on</button></div>
   </main>`;
 }
 
@@ -45,7 +45,32 @@ export function vow({ data, s }) {
     <p class="kicker">The mountain they never climbed</p>
     <h1 tabindex="-1">${promise.name}</h1>
     <p class="parents">${s.origin.promiseText}</p>
-    <div class="actions dock"><button class="btn primary" data-act="begin">Begin</button></div>
+    <div class="actions dock"><button class="btn primary" data-act="begin">Carry on</button></div>
+  </main>`;
+}
+
+// The first decision: which parent to follow, for life.
+export function choose({ data, s, ui }) {
+  const promise = s.promise && find(data.mountains, s.promise);
+  const cost = promise && promise.price + (!s.gear && promise.grade >= CONFIG.climb.gearFrom ? CONFIG.climb.gearPrice : 0);
+  const picked = s.choices.find((c) => c.professionId === ui.pick);
+  const training = (c) => (c.years ? `${c.years === 1 ? '1 year’s' : `${c.years} years’`} training in all, ${c.cost ? money(c.cost) : 'free'}` : 'No training');
+  return html`<main class="choose">
+    <h1 tabindex="-1">Whose footsteps?</h1>
+    ${promise ? html`<p class="forwhat">${promise.name} costs <b>${money(cost)}</b>. Your work pays for it.</p>` : ''}
+    <div class="paths">${s.choices.map((c) => html`<button class="path" data-act="pick" data-arg="${c.professionId}" aria-pressed="${c === picked}">
+      <span class="whose"><b>${c.parent ? `Follow ${c.parent}` : 'Your own way'}</b><span class="trade">${c.name}</span></span>
+      <span class="rung"><span>${c.first}</span><span>saves <b>${money(c.savesNow)}</b> a year</span></span>
+      <span class="upto">up to</span>
+      <span class="rung"><span>${c.top}</span><span>saves <b>${money(c.savesTop)}</b> a year</span></span>
+      <span class="training">${training(c)}</span>
+      <span class="tag ${c.shape}">${c.shape === 'steady' ? 'Steady: money now' : 'Slow: more later'}</span>
+    </button>`)}</div>
+    <div class="actions dock">
+      <p class="fine">It is for life. There is no changing later.</p>
+      <button class="btn primary" data-act="follow" ${picked ? '' : html`disabled`}>${!picked ? 'Tap one to choose'
+        : `${picked.parent ? `Follow ${picked.parent}` : 'Go your own way'} into ${picked.name.toLowerCase()}`}</button>
+    </div>
   </main>`;
 }
 
@@ -82,14 +107,14 @@ function climbRow({ data, s }, { peakId, quote: q, step }) {
 }
 
 function earn({ s, engine }) {
-  const current = engine.jobs(s).find((j) => j.current);
-  if (s.age >= CONFIG.money.retireAge) return html`<p class="retired">Retired. The pension saves you ${money(current.saves)} a year.</p>`;
-  const better = engine.suggestJobs(s);
+  const job = engine.job(s);
+  if (s.age >= CONFIG.money.retireAge) return html`<p class="retired">Retired. The pension saves you ${money(job.saves)} a year.</p>`;
+  const next = engine.promotion(s);
   return html`<section class="earn">
     <h2>Earn more</h2>
-    <p>Now: ${current.name}. You save ${money(current.saves)} a year.</p>
-    ${better.length ? html`<ul>${better.map((j) => html`<li><button class="offer" data-act="jobpage" data-arg="${j.id}">
-      <b>${j.name}</b><span>${jobDeal(j, j.gain)}</span></button></li>`)}</ul>` : html`<p class="fine">No better job is worth the training now.</p>`}
+    <p>Now: ${job.name}. You save ${money(job.saves)} a year.</p>
+    ${next ? html`<button class="offer" data-act="stepup"><b>Next step: ${next.name}</b><span>${jobDeal(next)}</span></button>`
+    : html`<p class="fine">${s.rung >= 2 ? 'This is the top of your trade.' : 'Too late to train for the next step.'}</p>`}
   </section>`;
 }
 
@@ -114,7 +139,6 @@ export function hub(ctx) {
     ${earn(ctx)}
     <nav class="nav">
       <button data-act="go" data-arg="peaks">All mountains</button>
-      <button data-act="go" data-arg="work">All jobs</button>
       <button data-act="go" data-arg="passport">Passport</button>
     </nav>
   </main>`;

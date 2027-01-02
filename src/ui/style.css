@@ -118,6 +118,23 @@ button:focus-visible, select:focus-visible { outline: 3px solid #1c6a8c; outline
 .offer span { grid-column: 1; font-size: .82rem; }
 .offer::after { grid-column: 2; grid-row: 1 / span 2; }
 .retired { font-weight: 700; padding: 6px 2px; }
+/* Whose footsteps? */
+.choose { gap: 10px; padding-top: 14px; text-align: center; }
+.forwhat { font-size: .95rem; }
+.paths { display: grid; gap: 10px; }
+.path { display: grid; gap: 3px; width: 100%; padding: 10px 12px; text-align: left; background: var(--paper-2); border: 2px solid var(--ink); border-radius: 4px; box-shadow: 0 3px 0 rgba(34, 48, 58, .35); }
+.path[aria-pressed='true'] { border-color: var(--rust); box-shadow: 0 0 0 4px var(--rust); background: #fff6df; }
+.whose { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 10px; }
+.whose b { font: 700 1.5rem/1.1 var(--head); text-transform: uppercase; }
+.trade { font: 700 .9rem var(--head); text-transform: uppercase; letter-spacing: .16em; color: var(--rust); }
+.rung { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 8px; font-size: .95rem; }
+.rung b { font: 700 1.15rem var(--head); color: var(--moss); }
+.upto { font: italic .8rem/1 var(--body); color: var(--soft); }
+.training { font-size: .88rem; border-top: 1px solid var(--line); padding-top: 4px; }
+.tag { justify-self: start; font: 700 .85rem var(--head); text-transform: uppercase; letter-spacing: .08em; padding: 1px 8px; color: var(--paper-2); background: var(--moss); border-radius: 2px; }
+.tag.slow { background: #2f5d72; }
+.choose .dock { margin-top: auto; }
+
 .nav { display: flex; gap: 6px; margin-top: auto; }
 .nav button { flex: 1 1 auto; min-height: 48px; padding: 2px; border: 2px solid var(--ink); border-radius: 3px; background: var(--paper-2); font: 700 .95rem/1.1 var(--head); text-transform: uppercase; }
 
@@ -210,10 +227,7 @@ select { display: block; width: 100%; min-height: 48px; padding: 0 8px; border: 
 .stamp.small { align-self: center; width: 120px; opacity: .8; }
 .stamp.slam { position: absolute; right: 10px; bottom: -28px; width: 220px; color: #9a3414; animation: slam .55s cubic-bezier(.2, 1.4, .4, 1) .1s both; }
 
-/* Jobs */
-.jobs { display: grid; gap: 8px; }
-.jobs .offer { min-height: 60px; padding: 8px 12px; }
-.offer.current { background: var(--ink); color: var(--paper-2); }
+/* The next step up */
 .jobpage dl { display: grid; gap: 10px; }
 .jobpage dl div { display: flex; justify-content: space-between; gap: 12px; border-bottom: 1px solid var(--line); padding-bottom: 6px; }
 dt { text-transform: uppercase; letter-spacing: .08em; font-size: .9rem; color: var(--soft); }

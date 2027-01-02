@@ -22,7 +22,7 @@ No dependencies at runtime or build time. Node 22 for tools and tests. PNG decod
 - life: `{id, when:{minAge?, maxAge?, profession?:[..], minCash?}, text, cash}`; cash may be 0. Text says what happened, complete in itself.
 
 ## Engine API (`src/engine/index.js`)
-Pure: `(state, ...) -> new state`. Plain JSON state. `createEngine(data)`, `data = {areas,mountains,locations,births,careers,events}`.
+Pure: `(state, ...) -> new state`. Plain JSON state. `createEngine(data)`, `data = {areas,mountains,locations,professions,parents,promises,events}`.
 - `newLife({seed, family?})`, `newHeir(dead, {seed})` -> `phase:'hub'`
 - `suggestGoals(s)` -> `{reach, stretch, dream}` ids or null; prefers startable, varied by area
 - `quote(s, peakId)` -> `{status:'ok'|'locked'|'too-old'|'ticked'|'never', reason, price, gear, cost, years}` (`cost` = price + gear; `reason` = one plain sentence when not ok; `years` accounts for savings now and the age limit on arrival)

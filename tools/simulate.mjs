@@ -1,11 +1,11 @@
 // Plays many lives with a few strategies and reports against docs/03 targets.
 // Usage: node tools/simulate.mjs [lives] [seed]
 import { readFileSync } from 'node:fs';
-import { createEngine } from '../src/engine/index.js';
+import { createEngine, CONFIG } from '../src/engine/index.js';
 import { climbsNeeded } from '../src/engine/rules.js';
 
 const load = (n) => JSON.parse(readFileSync(new URL(`../data/${n}.json`, import.meta.url)));
-const data = Object.fromEntries(['areas', 'mountains', 'locations', 'births', 'careers', 'events', 'promises'].map((n) => [n, load(n)]));
+const data = Object.fromEntries(['areas', 'mountains', 'locations', 'professions', 'parents', 'events', 'promises'].map((n) => [n, load(n)]));
 const engine = createEngine(data);
 const peak = new Map(data.mountains.map((m) => [m.id, m]));
 
@@ -17,13 +17,6 @@ const coin = (s, salt) => {
 
 const quoteOk = (s, id) => id && engine.quote(s, id).status === 'ok';
 
-// Takes `id` as soon as it can be trained for.
-const aimFor = (id) => (s) => {
-  if (s.career === id || s.age > 35) return null;
-  const job = engine.jobs(s).find((j) => j.id === id);
-  return job?.affordable ? id : null;
-};
-
 // Takes what catches the eye among the three, the way forward most often.
 const natural = (s, cards) => {
   const ok = cards.filter((c) => c.quote.years <= 9);
@@ -33,35 +26,39 @@ const natural = (s, cards) => {
   return (roll < 0.5 ? pool.find((c) => c.step) ?? pool[0] : pool[Math.floor(coin(s, 5) * pool.length)]).peakId;
 };
 
-// Does what the screen says: the better job, then the step, then the promise.
-const advised = {
-  job: (s) => {
-    // One change of career: the one at the top of the list, as soon as it can be paid for.
-    if (s.age > 34 || s.jobChanges > 0) return null;
-    const [best] = engine.suggestJobs(s);
-    return best?.affordable ? best.id : null;
-  },
-  pick: (s, cards) => {
-    const way = engine.path(s);
-    if (way.status === 'ready' && quoteOk(s, way.peakId)) return way.peakId;
-    return (cards.find((c) => c.step) ?? cards[0])?.peakId;
-  },
+// Takes the step up as soon as it can be paid for, while there is still time for it to earn.
+const promoter = (s) => {
+  const next = engine.promotion(s);
+  return Boolean(next?.affordable && s.age + next.years < 50);
 };
+
+// Does what the screen says: the promise when ready, else the step towards it.
+const advisedPick = (s, cards) => {
+  const way = engine.path(s);
+  if (way.status === 'ready' && quoteOk(s, way.peakId)) return way.peakId;
+  return (cards.find((c) => c.step) ?? cards[0])?.peakId;
+};
+
+// Which of the two to follow.
+const either = (s) => s.choices[coin(s, 9) < 0.5 ? 0 : 1].professionId;
+const shaped = (shape) => (s) => (s.choices.find((c) => c.shape === shape) ?? s.choices[0]).professionId;
+const advised = { choose: either, promote: promoter, pick: advisedPick };
 
 const cheapest = (s, filter = () => true) => data.mountains
   .filter((m) => filter(m) && quoteOk(s, m.id))
   .sort((a, b) => engine.quote(s, a.id).cost - engine.quote(s, b.id).cost)[0]?.id;
 
 const STRATEGIES = {
-  advisedNoJob: { job: () => null, pick: advised.pick },
   advised,
-  natural: {
-    job: (s) => (s.age < 24 && s.career !== 'nurse' && s.career !== 'electrician' && coin({ ...s, age: 0, ticked: [] }, 9) < 0.5 ? aimFor('electrician')(s) : null),
-    pick: natural,
-  },
-  // Keeps an ordinary job, climbs only what opens the way, then saves for the top.
+  noPromotion: { ...advised, promote: () => false },
+  steady: { ...advised, choose: shaped('steady') },
+  slow: { ...advised, choose: shaped('slow') },
+  // Half take a step up when it comes.
+  natural: { choose: either, promote: (s) => coin({ ...s, age: 0, ticked: [] }, 13) < 0.5 && promoter(s), pick: natural },
+  // Follows the slow trade, climbs only what opens the way, then saves for the top.
   everest: {
-    job: (s) => (['nurse', 'electrician', 'turbine-tech', 'train-driver', 'doctor', 'software'].includes(s.career) ? null : aimFor('electrician')(s)),
+    choose: shaped('slow'),
+    promote: promoter,
     pick: (s, cards) => {
       if (s.ticked.includes('everest')) return natural(s, cards);
       const grade = [3, 4, 5, 6].find((g) => climbsNeeded(data, s, g));
@@ -69,13 +66,12 @@ const STRATEGIES = {
       return quoteOk(s, 'everest') ? 'everest' : natural(s, cards);
     },
   },
-  cheap: { job: () => null, pick: (s) => cheapest(s) },
-  jobFirst: { job: (s) => aimFor('train-driver')(s), pick: natural },
+  cheap: { choose: either, promote: () => false, pick: (s) => cheapest(s) },
 };
 
 function playLife(start, plan) {
   let s = start;
-  const t = { taps: 1, seconds: 15, climbs: 0, jobs: 0, slips: 0, thin: 0, hubs: 0, stuck: 0, visits: 0, early: 0 };
+  const t = { taps: 1, seconds: 15, climbs: 0, promotions: 0, keptAge: null, slips: 0, thin: 0, hubs: 0, stuck: 0, visits: 0, early: 0 };
   const tap = (seconds, n = 1) => { t.taps += n; t.seconds += seconds; };
   for (let n = 0; s.phase !== 'dead'; n++) {
     if (n > 2000) throw new Error(`seed ${s.seed}: stuck at ${s.age}`);
@@ -89,8 +85,9 @@ function playLife(start, plan) {
       continue;
     }
     if (s.phase === 'summit') { tap(6); s = engine.continue(s); continue; }
-    const job = plan.job({ ...s, jobChanges: t.jobs });
-    if (job && job !== s.career) { tap(8, 2); t.jobs += 1; s = engine.takeJob(s, job); continue; }
+    if (s.phase === 'choose') { tap(12, 2); s = engine.chooseProfession(s, plan.choose(s)); t.shape = data.professions.find((p) => p.id === s.profession).shape; t.trade = s.profession; continue; }
+    if (t.keptAge === null && s.ticked.includes(s.promise) && !s.inherited.includes(s.promise)) t.keptAge = s.age;
+    if (plan.promote(s)) { tap(8, 2); t.promotions += 1; s = engine.promote(s); continue; }
     const cards = engine.suggestGoals(s);
     if (s.age < 75 && s.ticked.length < data.mountains.length - 3) {
       t.visits += 1;
@@ -128,7 +125,7 @@ for (const [name, plan] of Object.entries(STRATEGIES)) {
       left: s.cash, stuck: t.stuck, visits: t.visits,
       ticks: own.length, kept: s.promise !== null && own.includes(s.promise), age: s.death.age, birthCash: s.birth.cash, tier: s.birth.tier,
       g6: own.some((id) => peak.get(id).grade === 6), everest: own.includes('everest'),
-      taps: t.taps, minutes: t.seconds / 60, jobs: t.jobs, slips: t.slips, thin: t.thin, hubs: t.hubs,
+      taps: t.taps, minutes: t.seconds / 60, promotions: t.promotions, keptAge: t.keptAge, promise: s.promise, shape: t.shape, trade: t.trade, slips: t.slips, thin: t.thin, hubs: t.hubs,
     };
   });
 }
@@ -165,31 +162,20 @@ const cost = median(everest.filter((x) => x.everest).map((x) => x.ticks));
 const within = (x, lo, hi) => x >= lo && x <= hi;
 const kept = (name) => share(results[name], (x) => x.kept);
 const stuck = main.reduce((a, x) => a + x.stuck, 0) / main.reduce((a, x) => a + x.visits, 0);
-// The same follower, but with the training chosen by the sim.
-const variant = (job) => share(Array.from({ length: count }, (_, i) => {
-  const { s } = playLife(engine.newLife({ seed: seed + i }), { job, pick: advised.pick });
-  return s.promise !== null && s.ticked.includes(s.promise);
-}), Boolean);
-const late = {
-  late: variant((s) => (s.age >= 35 && s.jobChanges === 0 ? engine.suggestJobs(s).find((j) => j.affordable)?.id ?? null : null)),
-  doctor: variant(aimFor('doctor')),
-  quick: variant(aimFor('train-driver')),
-};
-
 // Every birth must be able to summit straight from the first hub.
 let slowStarts = 0;
 for (let i = 1; i <= 1000; i++) {
   const s = engine.newLife({ seed: i });
-  const q = engine.quote(s, engine.suggestGoals(s)[1].peakId);
+  const h = engine.chooseProfession(s, shaped('slow')(s));
+  const q = engine.quote(h, engine.suggestGoals(h)[1].peakId);
   if (q.status !== 'ok' || q.years > 0) slowStarts++;
 }
 const checks = [
-  ['Taking better jobs keeps the promise 75-85%', within(kept('advised'), 0.75, 0.85), pc(kept('advised'))],
-  ['Never changing job keeps it 25-40%', within(kept('advisedNoJob'), 0.25, 0.4), pc(kept('advisedNoJob'))],
-  ['...and almost never reaches Everest', share(results.advisedNoJob, (x) => x.everest) < 0.03, pc(share(results.advisedNoJob, (x) => x.everest))],
+  ['Advice and promotions keep the promise 75-90%', within(kept('advised'), 0.75, 0.9), pc(kept('advised'))],
+  ['No promotions keeps it 25-40%', within(kept('noPromotion'), 0.25, 0.4), pc(kept('noPromotion'))],
+  ['...and almost never reaches Everest', share(results.noPromotion, (x) => x.everest) < 0.03, pc(share(results.noPromotion, (x) => x.everest))],
+  ['Steady and slow within 8 points', Math.abs(kept('steady') - kept('slow')) <= 0.08, `steady ${pc(kept('steady'))}, slow ${pc(kept('slow'))}`],
   ['Natural play keeps it 50-65%', within(kept('natural'), 0.5, 0.65), pc(kept('natural'))],
-  ['Training early beats training late', kept('advised') - late.late >= 0.08, `${pc(kept('advised'))} by 25, ${pc(late.late)} from 35`],
-  ['The longest training is not the best', late.doctor < late.quick, `doctor ${pc(late.doctor)}, two-year train driver ${pc(late.quick)}`],
   ['Money left at death: median under £25,000', Object.entries(results).every(([n, r]) => n === 'cheap' || median(r.map((x) => x.left)) < 25000), Object.entries(results).map(([n, r]) => `${n} £${Math.round(median(r.map((x) => x.left)))}`).join(', ')],
   ['A mountain within a year at nearly every hub visit', stuck < 0.03, `fails in ${pc(stuck)}`],
   ['A life is 8-13 minutes', minutes >= 8 && minutes <= 13, `${minutes.toFixed(1)} (estimate)`],
@@ -205,3 +191,23 @@ const checks = [
 ];
 console.log('');
 for (const [name, ok, detail] of checks) console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}: ${detail}`);
+
+console.log('\nBy shape and promise (advised): kept, median age when kept, lives');
+const table = {};
+for (const id of Object.keys(CONFIG.dreams)) {
+  for (const shape of ['steady', 'slow']) {
+    const r = results[shape].filter((x) => x.promise === id);
+    table[id] = { ...table[id], [shape]: `${pc(share(r, (x) => x.kept))} @${median(r.filter((x) => x.kept).map((x) => x.keptAge ?? x.age))} (${r.length})` };
+  }
+}
+for (const shape of ['steady', 'slow']) {
+  const r = results[shape];
+  table.ticks = { ...table.ticks, [shape]: median(r.map((x) => x.ticks)) };
+  table.promotions = { ...table.promotions, [shape]: +(r.reduce((a, x) => a + x.promotions, 0) / r.length).toFixed(2) };
+}
+console.table(table);
+console.log('By trade (advised, then no promotion): kept');
+console.log(data.professions.map((p) => {
+  const of = (name) => pc(share(results[name].filter((x) => x.trade === p.id), (x) => x.kept));
+  return `  ${p.id} ${p.shape} ${of('advised')} ${of('noPromotion')}`;
+}).join('\n'));

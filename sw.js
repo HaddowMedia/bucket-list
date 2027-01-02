@@ -14,7 +14,7 @@ const CORE = [
   'src/ui/screen-home.js', 'src/ui/screen-life.js', 'src/ui/screen-peaks.js', 'src/ui/portrait.js', 'src/ui/graves.js',
   'src/engine/index.js', 'src/engine/config.js', 'src/engine/goal.js', 'src/engine/goals.js', 'src/engine/life.js', 'src/engine/rng.js', 'src/engine/story.js',
   'src/engine/rules.js', 'src/engine/trip.js', 'src/engine/util.js',
-  'data/areas.json', 'data/mountains.json', 'data/locations.json', 'data/births.json', 'data/careers.json', 'data/events.json', 'data/promises.json',
+  'data/areas.json', 'data/mountains.json', 'data/locations.json', 'data/professions.json', 'data/parents.json', 'data/events.json', 'data/promises.json',
   'assets/icons/icon-192.png', 'assets/icons/icon-512.png', 'assets/icons/icon-maskable-512.png', 'assets/icons/apple-touch-icon.png',
 ];
 const INDEX = `${SCOPE}index.html`;

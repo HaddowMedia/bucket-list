@@ -1,5 +1,5 @@
 // The life between mountains: the cutaway, work, and the obituary.
-import { html, money, signed, plural, picture, face, topbar, years, jobDeal } from './dom.js';
+import { html, money, signed, plural, picture, face, topbar, years } from './dom.js';
 
 const find = (list, id) => list.find((x) => x.id === id);
 
@@ -7,7 +7,7 @@ const find = (list, id) => list.find((x) => x.id === id);
 export function cutaway({ data, s }) {
   const c = s.cutaway;
   const peak = c.peakId && find(data.mountains, c.peakId);
-  const heading = c.kind === 'training' ? `Training: ${find(data.careers.careers, c.jobId).name}`
+  const heading = c.kind === 'training' ? `Training: ${c.job}`
     : c.kind === 'after' ? `Since ${peak.name}` : `Getting ready for ${peak.name}`;
   const change = c.cashTo - c.cashFrom;
   const at = (i) => `animation-delay:${(0.5 + i * 0.7).toFixed(1)}s`;
@@ -24,33 +24,20 @@ export function cutaway({ data, s }) {
   </main>`;
 }
 
-export function work({ engine, s }) {
-  const jobs = engine.jobs(s);
-  const now = jobs.find((j) => j.current);
-  return html`${topbar('All jobs')}<main class="work">
-    <p>Now: ${now.name}. You save ${money(now.saves)} a year.</p>
-    <ul class="jobs">${jobs.map((j) => html`<li><button class="offer ${j.current ? 'current' : ''}" data-act="jobpage" data-arg="${j.id}">
-      <b>${j.name}</b><span>${j.current ? 'Your job.' : jobDeal(j, j.saves - now.saves)}</span></button></li>`)}</ul>
-  </main>`;
-}
-
-// One job, and the one button that spends the years.
-export function job({ data, engine, s, view }) {
-  const jobs = engine.jobs(s);
-  const now = jobs.find((j) => j.current);
-  const j = jobs.find((x) => x.id === view.arg);
-  const gain = j.saves - now.saves;
-  return html`${topbar(j.name)}<main class="sheet jobpage">
-    <p class="lead">${find(data.careers.careers, j.id).blurb}</p>
+// The next step up, and the one button that spends the years.
+export function job({ engine, s }) {
+  const now = engine.job(s);
+  const next = engine.promotion(s);
+  return html`${topbar(next.name)}<main class="sheet jobpage">
+    <p class="lead">The next step up from ${now.name.toLowerCase()}.</p>
     <dl>
-      <div><dt>Training</dt><dd>${j.status === 'train' ? `${years(j.years)}, ${j.cost ? money(j.cost) : 'free'}` : 'None'}</dd></div>
-      <div><dt>You would save</dt><dd>${money(j.saves)} a year</dd></div>
-      ${j.current ? '' : html`<div><dt>Difference</dt><dd class="${gain < 0 ? 'out' : ''}">${gain ? `${money(Math.abs(gain))} ${gain > 0 ? 'more' : 'less'} a year` : 'The same'}</dd></div>`}
+      <div><dt>Training</dt><dd>${next.years ? `${years(next.years)}, ${next.cost ? money(next.cost) : 'free'}` : 'None'}</dd></div>
+      <div><dt>You would save</dt><dd>${money(next.saves)} a year</dd></div>
+      <div><dt>Difference</dt><dd>${money(next.gain)} more a year</dd></div>
     </dl>
-    ${j.status === 'train' ? html`<p class="fine">You do not climb or save while you train.</p>` : ''}
-    <div class="actions dock">${j.current ? html`<p class="closed">This is your job.</p>`
-      : !j.affordable ? html`<p class="closed">The training costs ${money(j.cost)}. You have ${money(s.cash)}.</p>`
-      : html`<button class="btn primary" data-act="take">${j.status === 'train' ? `Train · ${j.cost ? money(j.cost) : 'free'} · ${years(j.years)}` : 'Take the job'}</button>`}</div>
+    ${next.years ? html`<p class="fine">You do not climb or save while you train.</p>` : ''}
+    <div class="actions dock">${!next.affordable ? html`<p class="closed">The training costs ${money(next.cost)}. You have ${money(s.cash)}.</p>`
+      : html`<button class="btn primary" data-act="take">${next.years ? `Train · ${next.cost ? money(next.cost) : 'free'} · ${years(next.years)}` : 'Take the step'}</button>`}</div>
   </main>`;
 }
 

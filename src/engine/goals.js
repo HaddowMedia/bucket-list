@@ -1,8 +1,7 @@
-// What to do next: three mountains and up to two better jobs.
+// What to do next: three mountains.
 import { CONFIG } from './config.js';
 import { path } from './goal.js';
 import { quote } from './rules.js';
-import { jobs } from './trip.js';
 
 // A stable number in [0, 1) per life and mountain, so suggestions vary between lives but do not flicker.
 function flavour(seed, id) {
@@ -67,41 +66,4 @@ export function suggestGoals(data, s) {
   }
 
   return used.map((c) => ({ peakId: c.peak.id, quote: c.q, step: isStep(c.peak) }));
-}
-
-// What the promise still costs: the cheapest way up the ladder, then the mountain.
-function stillToPay(data, s) {
-  const way = path(data, s);
-  if (!way.peakId) return 0;
-  const ladder = way.steps.reduce((sum, step) => sum + data.mountains
-    .filter((m) => m.grade === step.grade && !s.ticked.includes(m.id))
-    .map((m) => m.price).sort((a, b) => a - b).slice(0, step.need - step.done)
-    .reduce((n, price) => n + price, 0), 0);
-  return ladder + way.cost;
-}
-
-// Better jobs whose training pays for itself before retirement, the one that gets to the promise soonest first.
-export function suggestJobs(data, s) {
-  const { retireAge } = CONFIG.money;
-  if (s.age >= retireAge) return [];
-  const all = jobs(data, s);
-  const now = all.find((j) => j.current).saves;
-  const due = stillToPay(data, s);
-  const worth = all
-    .map((j) => {
-      const gain = j.saves - now;
-      const earning = retireAge - s.age - j.years;
-      // Years until the money for the promise is there: saving for the course, training, then saving on.
-      const wait = Math.max(0, j.cost - s.cash) / now;
-      const ready = wait + j.years + Math.max(0, due - (s.cash + wait * now - j.cost)) / j.saves;
-      return { ...j, gain, ready, net: gain * Math.min(earning, 20) - j.cost - j.years * now };
-    })
-    .filter((j) => !j.current && j.gain > 0 && j.net > 0);
-  const soonest = (a, b) => a.ready - b.ready || b.gain - a.gain;
-  const first = worth.sort(soonest)[0];
-  // The second is a different bargain: less training if the first is long, more money if it is short.
-  const other = worth.filter((j) => j !== first);
-  const quicker = other.filter((j) => j.years < first?.years).sort(soonest)[0];
-  const richer = other.filter((j) => j.gain > first?.gain).sort(soonest)[0];
-  return [first, quicker ?? richer ?? other[0]].filter(Boolean).map(({ net, ready, ...job }) => job);
 }

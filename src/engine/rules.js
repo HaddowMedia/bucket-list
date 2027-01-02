@@ -5,22 +5,27 @@ import { find, pounds } from './util.js';
 // What each grade is called on screen.
 export const KINDS = ['', 'walk', 'hike', 'trek', 'alpine climb', 'serious climb', 'expedition'];
 
-// What a year in this job, in this place, at this age puts by.
-export function saving(data, s, careerId = s.career, age = s.age) {
+// The trade being followed; before one is chosen, the first on offer.
+export const tradeOf = (data, s, id = s.profession ?? s.choices[0].professionId) => find(data.professions, id, 'trade');
+
+// What a year on this rung of the trade, in this place, at this age puts by.
+export function saving(data, s, rung = s.rung ?? 0, age = s.age, professionId = undefined) {
   const m = CONFIG.money;
   if (age >= m.retireAge) return m.pensionSaving;
   const home = find(data.locations, s.location, 'place');
-  const pay = find(data.careers.careers, careerId, 'job').pay * home.payFactor;
+  // Where home is moves pay and rent only a little, so the two trades stay apart everywhere.
+  const pay = tradeOf(data, s, professionId).rungs[rung].pay * (1 + (home.payFactor - 1) * m.placeWeight);
+  const rent = m.rent + (home.rent - m.rent) * m.placeWeight;
   const takeHome = pay - Math.max(0, pay - m.taxFreeUpTo) * m.taxRate;
   const living = m.living + Math.max(0, takeHome - m.creepFrom) * m.creepShare;
-  return Math.max(m.minSaving, Math.round((takeHome - home.rent - living) / 50) * 50);
+  return Math.max(m.minSaving, Math.round((takeHome - rent - living) / 50) * 50);
 }
 
 // Savings after one more year, at `age`. In retirement part of the pot goes on living.
 export function afterYear(data, s, cash, age) {
   const m = CONFIG.money;
   const kept = age >= m.retireAge ? Math.round(cash * (1 - m.retiredDrawdown)) : cash;
-  return kept + saving(data, s, s.career, age);
+  return kept + saving(data, s, s.rung ?? 0, age);
 }
 
 export function price(s, peak) {

@@ -23,7 +23,7 @@ export function lifeLine(data, s, used, limit) {
     .filter((e) => {
       const w = e.when ?? {};
       return !(w.minAge > s.age) && !(w.maxAge < s.age) && !(w.minCash > s.cash)
-        && (!w.career || (s.age < CONFIG.money.retireAge && w.career.includes(s.career)))
+        && (!w.profession || (s.age < CONFIG.money.retireAge && w.profession.includes(s.profession)))
         && s.cash + (e.cash ?? 0) >= 0 && !used.some((l) => l.text === e.text);
     })
     .map((e) => ({ key: `life:${e.id}`, value: e }));
@@ -36,7 +36,7 @@ export function lifeLine(data, s, used, limit) {
 export function workLine(data, s, from) {
   const retired = s.age > CONFIG.money.retireAge;
   const keyed = (group, lines = []) => lines.map((value, i) => ({ key: `${group}:${i}`, value }));
-  const own = retired ? keyed('retired', data.events.retired) : keyed(s.career, data.events.work?.[s.career]);
+  const own = retired ? keyed('retired', data.events.retired) : keyed(s.profession, data.events.work?.[s.profession]);
   const any = retired ? [] : keyed('any', data.events.work?.any);
   // Half about this job, half true of any job, until one runs dry.
   const unseen = (lines) => lines.some((l) => !s.seen.includes(l.key));

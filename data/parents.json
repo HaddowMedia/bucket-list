@@ -1,0 +1,170 @@
+{
+  "driving": {
+    "lines": [
+      "drove the 49 for thirty years and never once waved back.",
+      "knew every lay-by between Carlisle and Dover, and recommended two.",
+      "could reverse anything into anywhere, and mentioned it at funerals."
+    ],
+    "items": [
+      "a road atlas with the good cafés circled",
+      "a tin of travel sweets, always replenished",
+      "a pair of driving gloves gone soft"
+    ]
+  },
+  "electrics": {
+    "lines": [
+      "rewired half the street and took payment mostly in biscuits.",
+      "never trusted a light switch fitted by anyone else.",
+      "kept the fuse box labelled like a family tree."
+    ],
+    "items": [
+      "a screwdriver with the handle worn to shape",
+      "a torch that still works, naturally",
+      "a biscuit tin full of spare fuses"
+    ]
+  },
+  "building": {
+    "lines": [
+      "could tell a crooked wall from across a car park, and did.",
+      "built the garden wall that has outlasted three neighbours.",
+      "said the extension would take a fortnight, for five years."
+    ],
+    "items": [
+      "a spirit level, slightly trusted",
+      "a trowel polished by thirty years of use",
+      "a flask with mortar on it"
+    ]
+  },
+  "kitchens": {
+    "lines": [
+      "fed hundreds a day and ate standing up at home.",
+      "tasted everything, then added a pinch of something unnamed.",
+      "kept the sharpest knives in the county and let nobody touch them."
+    ],
+    "items": [
+      "a recipe book held together with gravy",
+      "the big pan, dented and perfect",
+      "a wooden spoon worn flat on one side"
+    ]
+  },
+  "post": {
+    "lines": [
+      "knew every dog on the round by name and temperament.",
+      "got up at four and resented nobody for it, much.",
+      "could read any handwriting, including doctors' and toddlers'."
+    ],
+    "items": [
+      "a bag of red rubber bands",
+      "a satchel that still smells of wet envelopes",
+      "a shoebox of postcards from people on the round"
+    ]
+  },
+  "ropes": {
+    "lines": [
+      "washed tall windows and came home to fear the stepladder.",
+      "hung off bridges all week and called it a quiet job.",
+      "checked every knot twice, including on the washing line."
+    ],
+    "items": [
+      "a coil of retired rope",
+      "a hard hat covered in faded stickers",
+      "a harness, out of certification"
+    ]
+  },
+  "shop": {
+    "lines": [
+      "remembered what everyone bought, and had the tact not to say.",
+      "said \"we can order that in\" with total sincerity.",
+      "cashed up at the kitchen table, counting aloud, never twice alike."
+    ],
+    "items": [
+      "a jar of foreign coins",
+      "the shop bell, unhooked and wrapped in a tea towel",
+      "a pricing gun, still loaded"
+    ]
+  },
+  "nursing": {
+    "lines": [
+      "could take a pulse while pretending just to hold your hand.",
+      "worked nights and still made the school play, asleep.",
+      "thought nothing was serious unless it was hanging off."
+    ],
+    "items": [
+      "a fob watch that gains a minute daily",
+      "plasters for every known toe",
+      "a lanyard covered in little badges"
+    ]
+  },
+  "medicine": {
+    "lines": [
+      "diagnosed strangers on the bus, quietly, and stayed in the seat.",
+      "was late to every birthday and brought an excellent cake.",
+      "had terrible handwriting and wonderful bedside manner, even with the cat."
+    ],
+    "items": [
+      "a stethoscope with a name tag on it",
+      "a shelf of textbooks, highlighted to yellow",
+      "a very large first aid kit"
+    ]
+  },
+  "teaching": {
+    "lines": [
+      "could silence a room, including the kitchen, with one eyebrow.",
+      "marked essays in the bath and returned them slightly wavy.",
+      "never passed an oxbow lake without pulling over."
+    ],
+    "items": [
+      "a compass, with instructions",
+      "a mug reading World's Okayest Teacher",
+      "a red pen and the last of the ink"
+    ]
+  },
+  "software": {
+    "lines": [
+      "fixed computers for the whole family and sighed only at Christmas.",
+      "explained the job often, and nobody once followed.",
+      "kept every cable ever owned, just in case."
+    ],
+    "items": [
+      "a drawer of cables, all precious",
+      "a mechanical keyboard loud enough to wake neighbours",
+      "a password book, thoroughly encrypted by handwriting"
+    ]
+  },
+  "law": {
+    "lines": [
+      "read every contract to the end, including the one for crazy golf.",
+      "argued fairly at dinner and conceded, in writing, on Sundays.",
+      "could find a loophole in a school permission slip."
+    ],
+    "items": [
+      "a fountain pen that leaks on principle",
+      "a very thorough will with footnotes",
+      "a briefcase containing mostly mints"
+    ]
+  },
+  "engineering": {
+    "lines": [
+      "took the toaster apart to see, and mostly put it back.",
+      "sketched bridges on napkins and kept the good ones.",
+      "measured the Christmas tree before buying, twice, then sawed it anyway."
+    ],
+    "items": [
+      "a slide rule in its leather case",
+      "a shed of things awaiting one part",
+      "a notebook of inventions, two of them sensible"
+    ]
+  },
+  "vets": {
+    "lines": [
+      "brought home anything that looked pleadingly across the surgery.",
+      "was bitten by most of the parish and held no grudges.",
+      "spoke gently to cows and briskly to their owners."
+    ],
+    "items": [
+      "a dog with opinions",
+      "wellingtons that no amount of washing will redeem",
+      "a drawer of thank-you cards signed with paw prints"
+    ]
+  }
+}

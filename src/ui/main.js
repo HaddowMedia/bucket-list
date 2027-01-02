@@ -11,16 +11,16 @@ const app = document.getElementById('app');
 const toastBox = document.getElementById('toast');
 const dialog = document.getElementById('confirm');
 const SCREENS = {
-  title: home.title, credits: home.credits, graveside: home.graveside, vow: home.vow, hub: home.hub, cutaway: admin.cutaway,
+  title: home.title, credits: home.credits, graveside: home.graveside, vow: home.vow, choose: home.choose, hub: home.hub, cutaway: admin.cutaway,
   challenge: hill.challenge, summit: hill.summit, peaks: list.peaks, peak: list.peak, passport: list.passport,
-  work: admin.work, job: admin.job, obituary: admin.obituary,
+  job: admin.job, obituary: admin.obituary,
 };
 const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
 
 let engine;
 let data;
 let s = null; // engine state
-let ui = {}; // saved alongside it: whether the graveside is showing
+let ui = {}; // saved alongside it: which opening page is showing, and the card picked
 let view = { name: 'title', arg: null };
 let stopChallenge = null; // ends the test of timing in progress; its progress is never saved
 let note = ''; // said once, on the next screen
@@ -42,12 +42,11 @@ function screenName() {
   if (view.name === 'title' || view.name === 'credits') return view.name;
   if (!s) return 'title';
   if (s.phase === 'dead') return 'obituary';
+  if (s.phase === 'choose') return ui.graves ? 'graveside' : ui.vow ? 'vow' : 'choose';
   if (s.phase !== 'hub') return s.phase; // cutaway, challenge, summit
-  if (ui.graves) return 'graveside';
-  if (ui.vow) return 'vow';
-  if (view.name === 'job' && !data.careers.careers.some((c) => c.id === view.arg)) return 'hub';
   if (view.name === 'peak' && !peakById(view.arg)) return 'hub';
-  return ['peaks', 'peak', 'passport', 'work', 'job'].includes(view.name) ? view.name : 'hub';
+  if (view.name === 'job' && !engine.promotion(s)) return 'hub';
+  return ['peaks', 'peak', 'passport', 'job'].includes(view.name) ? view.name : 'hub';
 }
 
 // The picture says where its own summit is, when it knows.
@@ -84,7 +83,7 @@ function countAge() {
 
 function render() {
   const name = screenName();
-  const key = `${name}:${name === 'peak' || name === 'job' ? view.arg : ''}`;
+  const key = `${name}:${name === 'peak' ? view.arg : ''}`;
   const same = key === shown;
   // A challenge in progress is left alone.
   if (same && name === 'challenge') return;
@@ -215,7 +214,10 @@ function advance(next) {
   render();
 }
 
-const jobName = (id) => data.careers.careers.find((c) => c.id === id).name;
+function sayJob() {
+  note = `New job: ${engine.job(s).name}.`;
+  render();
+}
 
 const actions = {
   back: () => (depth > 0 ? history.back() : goHome()),
@@ -236,6 +238,17 @@ const actions = {
     save();
     swap(ui.vow ? 'vow' : 'hub');
   },
+  pick(id) {
+    ui = { pick: id };
+    save();
+    render();
+  },
+  follow() {
+    const next = engine.chooseProfession(s, ui.pick);
+    ui = {};
+    commit(next);
+    render();
+  },
   peak(id) {
     note = '';
     go('peak', id);
@@ -246,22 +259,15 @@ const actions = {
     const next = engine.continue(s);
     const trained = s.cutaway?.kind === 'training' && next.phase === 'hub';
     advance(next);
-    if (trained) {
-      note = `You are now a ${jobName(next.career).toLowerCase()}.`;
-      render();
-    }
+    if (trained) sayJob();
   },
-  jobpage(id) {
+  stepup() {
     note = '';
-    go('job', id);
+    go('job');
   },
   take() {
-    const next = engine.takeJob(s, view.arg);
-    advance(next);
-    if (next.phase === 'hub') {
-      note = `You are now a ${jobName(next.career).toLowerCase()}.`;
-      render();
-    }
+    advance(engine.promote(s));
+    if (s.phase === 'hub') sayJob();
   },
   rest() {
     const next = engine.restYear(s);
@@ -309,7 +315,7 @@ app.addEventListener('click', async (event) => {
   if (!button || button.disabled || dialog.open) return;
   const { act, arg } = button.dataset;
   // A double tap on one page must not also press the button on the next.
-  if (['carry-on', 'begin', 'take'].includes(act) && performance.now() - turnedAt < 350) return;
+  if (['carry-on', 'begin', 'follow', 'take'].includes(act) && performance.now() - turnedAt < 350) return;
   try {
     await actions[act]?.(arg);
   } catch (error) {
@@ -346,7 +352,7 @@ async function boot() {
     if (!res.ok) throw new Error(`${name}.json: ${res.status}`);
     return res.json();
   };
-  const names = ['areas', 'mountains', 'locations', 'births', 'careers', 'events', 'promises'];
+  const names = ['areas', 'mountains', 'locations', 'professions', 'parents', 'events', 'promises'];
   const loaded = await Promise.all(names.map(json));
   data = Object.fromEntries(names.map((n, i) => [n, loaded[i]]));
   engine = createEngine(data);

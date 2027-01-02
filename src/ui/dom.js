@@ -63,11 +63,10 @@ export const graveside = (look, stones, seed) => html`<span class="scene">${draw
   ? raw(drawGraves({ look, stones, seed }))
   : raw(`<svg viewBox="0 0 400 320" aria-hidden="true"><path fill="#c3ccc4" d="M0 0h400v320H0z"/><path fill="#6f7f66" d="M0 200l120-60 100 44 90-56 90 60v132H0z"/>${stones.map((_, i) => `<path fill="#5c5a55" d="M${stones.length === 1 ? 172 : 116 + i * 112} 270v-50a28 28 0 0 1 56 0v50z"/>`).join('')}</svg>`)}</span>`;
 
-// What a job takes and what it gives.
-export const jobDeal = (j, gain) => {
-  const takes = j.status === 'now' ? 'No training.' : `${plural(j.years, 'year')}’ training, ${j.cost ? money(j.cost) : 'free'}.`.replace('1 year’', '1 year’s');
-  const gets = gain > 0 ? `Then ${money(gain)} more a year.` : gain < 0 ? `${money(-gain)} less a year.` : 'The same money.';
-  return `${takes} ${gets}`;
+// What the next step up takes and what it gives.
+export const jobDeal = (p) => {
+  const takes = p.years ? `${p.years === 1 ? '1 year’s' : `${p.years} years’`} training, ${p.cost ? money(p.cost) : 'free'}.` : 'No training.';
+  return `${takes} Then ${money(p.gain)} more a year.`;
 };
 
 export const topbar = (title, { back = true } = {}) => html`<header class="topbar">

@@ -1,7 +1,8 @@
 // Birth, inheritance and the obituary.
 import { CONFIG } from './config.js';
 import { choosePeak } from './goal.js';
-import { GameError, clone, find, pounds } from './util.js';
+import { saving, tradeOf } from './rules.js';
+import { GameError, assertPhase, clone, find, pounds } from './util.js';
 import { pick, randInt, random, weighted } from './rng.js';
 
 // Fixed at birth and kept quiet.
@@ -25,30 +26,38 @@ function face(s, family) {
 
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
-// Two parents, both gone: who they were and what they left.
+// Two parents, both gone: who they were, what they did and what they left.
 function fromParents(data, s, place) {
-  const birth = weighted(s, data.births.filter((b) => b.places === 'any' || b.places.includes(place.id)));
-  const cash = randInt(s, ...birth.cash);
+  const ofShape = (shape) => pick(s, data.professions.filter((p) => p.shape === shape));
+  const trades = [ofShape('steady'), ofShape('slow')];
+  if (random(s) < 0.5) trades.reverse();
   const surname = pick(s, CONFIG.names.last);
   const first = pick(s, CONFIG.names.parents);
-  const second = pick(s, CONFIG.names.parents.filter((n) => n !== first));
+  const names = [first, pick(s, CONFIG.names.parents.filter((n) => n !== first))];
   const line = pick(s, CONFIG.epitaphs);
-  const other = pick(s, CONFIG.epitaphs.filter((l) => l !== line));
+  const epitaphs = [line, pick(s, CONFIG.epitaphs.filter((l) => l !== line))];
+  const cash = trades.reduce((sum, trade) => sum + randInt(s, ...trade.left), 0);
+  const did = trades.map((trade, i) => `${names[i]} ${pick(s, data.parents[trade.id].lines)}`);
+  const item = pick(s, data.parents[pick(s, trades).id].items);
   return {
-    surname, cash, taken: [first, second],
-    birth: { id: birth.id, place: place.id, tier: birth.tier, cash, item: birth.item },
-    stones: [{ name: `${first} ${surname}`, line }, { name: `${second} ${surname}`, line: other }],
-    text: `${first} and ${second} ${birth.parents.replace('{place}', place.name)} They left you ${birth.item}.`,
+    surname, cash, taken: names,
+    birth: { place: place.id, cash, item },
+    choices: trades.map((trade, i) => ({ trade, parent: names[i] })),
+    stones: names.map((name, i) => ({ name: `${name} ${surname}`, line: epitaphs[i] })),
+    text: `${did.join(' ')} They left you ${item}.`,
   };
 }
 
 // One parent: the life just played.
-function fromDead(data, dead) {
+function fromDead(data, s, dead) {
   const place = find(data.locations, dead.location, 'place');
   const cash = Math.floor(dead.cash * CONFIG.heir.cashShare);
   const climbed = dead.ticked.length - dead.inherited.length;
+  const theirs = find(data.professions, dead.profession, 'trade');
+  const own = pick(s, data.professions.filter((p) => p.shape !== theirs.shape));
   return {
     surname: dead.name.split(' ').slice(1).join(' '), cash, taken: [dead.name.split(' ')[0]],
+    choices: [{ trade: theirs, parent: dead.name.split(' ')[0] }, { trade: own, parent: null }],
     birth: { ...dead.birth, place: place.id, cash, item: null },
     stones: [{ name: dead.name, line: `Climbed ${plural(climbed, 'mountain')}` }],
     text: `You are the child of ${dead.name}, who brought you up in ${place.name}. `
@@ -59,19 +68,20 @@ function fromDead(data, dead) {
 function begin(data, seed, dead) {
   if (!Number.isFinite(seed)) throw new GameError('A new life needs a seed.');
   const s = { version: CONFIG.stateVersion, seed, rng: seed | 0 };
-  const from = dead ? fromDead(data, dead) : fromParents(data, s, weighted(s, data.locations));
+  const from = dead ? fromDead(data, s, dead) : fromParents(data, s, weighted(s, data.locations));
   const name = `${pick(s, CONFIG.names.first.filter((n) => !from.taken.includes(n)))} ${from.surname}`;
 
   Object.assign(s, {
-    phase: 'hub',
+    phase: 'choose',
     name,
     age: CONFIG.startAge,
     deathAge: lifespan(s),
     birth: from.birth,
     location: from.birth.place,
     cash: from.cash,
-    career: pick(s, data.careers.careers.filter((c) => !c.training)).id,
-    trained: [],
+    profession: null,
+    rung: 0,
+    choices: null,
     gear: dead?.gear ?? false,
     ticked: [...(dead?.ticked ?? [])],
     inherited: [...(dead?.ticked ?? [])],
@@ -85,6 +95,16 @@ function begin(data, seed, dead) {
     generation: (dead?.generation ?? 0) + 1,
     ancestors: dead ? [...clone(dead.ancestors), { name: dead.name, age: dead.death.age, ticks: dead.ticked.length - dead.inherited.length }] : [],
     relation: dead ? 'child' : null,
+  });
+
+  s.choices = from.choices.map(({ trade, parent }) => {
+    const { rungs } = trade;
+    const saves = (rung) => saving(data, s, rung, CONFIG.startAge, trade.id);
+    return {
+      professionId: trade.id, name: trade.name, parent, shape: trade.shape,
+      first: rungs[0].name, top: rungs.at(-1).name, savesNow: saves(0), savesTop: saves(rungs.length - 1),
+      years: rungs.reduce((n, r) => n + r.years, 0), cost: rungs.reduce((n, r) => n + r.cost, 0),
+    };
   });
 
   // An unclimbed promise passes down; otherwise there is a new one.
@@ -106,11 +126,17 @@ export function newHeir(data, dead, { seed } = {}) {
   return begin(data, seed, dead);
 }
 
+export function chooseProfession(state, id) {
+  assertPhase(state, 'choose');
+  if (!state.choices.some((c) => c.professionId === id)) throw new GameError('That was never on offer.');
+  return { ...clone(state), phase: 'hub', profession: id, rung: 0, choices: null };
+}
+
 export function obituary(data, s) {
   if (s.phase !== 'dead') throw new GameError('It is too early for an obituary.');
   const own = s.ticked.filter((id) => !s.inherited.includes(id));
   const peaks = own.map((id) => find(data.mountains, id, 'mountain'));
-  const job = find(data.careers.careers, s.career, 'job').name;
+  const job = tradeOf(data, s).rungs[s.rung].name;
   const lines = [
     `${s.name} has died at home, aged ${s.death.age}.`,
     `They climbed ${own.length} ${own.length === 1 ? 'mountain' : 'mountains'}. Their last known position in employment was ${job.toLowerCase()}.`,

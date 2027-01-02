@@ -1,8 +1,8 @@
 // Saving and loading. Nothing here may stop the game loading. Older saves are left alone.
 import { CONFIG } from '../engine/index.js';
 
-const SAVE = 'bucketlist.save.v5';
-const BEST = 'bucketlist.best.v5';
+const SAVE = 'bucketlist.save.v6';
+const BEST = 'bucketlist.best.v6';
 
 function read(key) {
   try {
@@ -26,15 +26,16 @@ const num = Number.isFinite;
 function validState(s, data) {
   const has = (list, id) => list.some((x) => x.id === id);
   const peak = (id) => has(data.mountains, id);
-  const job = (id) => has(data.careers.careers, id);
-  const cutaway = (c) => c && ['after', 'before', 'training'].includes(c.kind) && (c.kind === 'training' ? job(c.jobId) : peak(c.peakId))
+  const trade = (id) => has(data.professions, id);
+  const cutaway = (c) => c && ['after', 'before', 'training'].includes(c.kind) && (c.kind === 'training' ? typeof c.job === 'string' : peak(c.peakId))
     && ['from', 'to', 'cashFrom', 'cashTo'].every((k) => num(c[k])) && Array.isArray(c.lines) && c.lines.every((l) => typeof l?.text === 'string');
   return s && s.version === CONFIG.stateVersion
-    && ['hub', 'cutaway', 'challenge', 'summit', 'dead'].includes(s.phase)
+    && ['choose', 'hub', 'cutaway', 'challenge', 'summit', 'dead'].includes(s.phase)
     && ['rng', 'age', 'cash', 'deathAge'].every((k) => num(s[k]))
     && typeof s.name === 'string'
     && s.look && ['face', 'eyes', 'nose', 'mouth', 'hair', 'skin', 'hairColour'].every((k) => num(s.look[k]))
-    && has(data.locations, s.location) && job(s.career)
+    && has(data.locations, s.location)
+    && (s.phase === 'choose' ? s.choices?.length > 0 && s.choices.every((c) => trade(c.professionId)) : trade(s.profession) && num(s.rung))
     && Array.isArray(s.origin?.stones) && typeof s.origin.text === 'string'
     && (s.promise == null || peak(s.promise)) && (s.goal == null || peak(s.goal.peakId))
     && ['ticked', 'inherited'].every((k) => Array.isArray(s[k]) && s[k].every(peak))

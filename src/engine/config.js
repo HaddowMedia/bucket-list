@@ -1,6 +1,6 @@
 // Every tunable number lives here. Keep docs/03-economy-balance.md in step.
 export const CONFIG = {
-  stateVersion: 5,
+  stateVersion: 6,
   startAge: 18,
 
   money: {
@@ -9,7 +9,9 @@ export const CONFIG = {
     living: 13000,
     creepFrom: 22000, // take-home above this is partly absorbed by a nicer life
     creepShare: 0.66,
-    minSaving: 1000,
+    minSaving: 500,
+    rent: 6000, // an ordinary rent, and how much of the local difference counts
+    placeWeight: 0.1,
     retireAge: 67,
     pensionSaving: 1000,
     retiredDrawdown: 0.15, // share of savings that goes each retired year

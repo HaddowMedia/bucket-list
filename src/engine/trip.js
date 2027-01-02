@@ -1,7 +1,7 @@
 // Everything that makes years pass: going for a mountain, training, resting.
 import { CONFIG } from './config.js';
 import { refreshGoal } from './goal.js';
-import { afterYear, price, quote, saving } from './rules.js';
+import { afterYear, price, quote, saving, tradeOf } from './rules.js';
 import { birthdayLines, lifeLine, workLine } from './story.js';
 import { GameError, assertPhase, clone, find } from './util.js';
 import { weighted } from './rng.js';
@@ -145,42 +145,34 @@ export function restYear(data, state) {
   return s;
 }
 
-export function jobs(data, s) {
-  const retired = s.age >= CONFIG.money.retireAge;
-  return data.careers.careers
-    .filter((c) => !retired || c.id === s.career)
-    .map((c) => {
-      const train = c.training && !s.trained.includes(c.id) && c.id !== s.career ? c.training : null;
-      const cost = train?.cost ?? 0;
-      return {
-        id: c.id, name: c.name, saves: saving(data, s, c.id), current: c.id === s.career,
-        status: train ? 'train' : 'now', years: train?.years ?? 0, cost, affordable: s.cash >= cost, blurb: c.blurb,
-      };
-    })
-    .sort((a, b) => b.saves - a.saves);
+export function job(data, s) {
+  return { name: tradeOf(data, s).rungs[s.rung].name, saves: saving(data, s) };
 }
 
-export function takeJob(data, state, id) {
+// The one next step up, or null at the top or when there is no time left for it to pay for itself.
+export function promotion(data, s) {
+  const next = tradeOf(data, s).rungs[s.rung + 1];
+  if (!next || s.age + next.years >= CONFIG.money.retireAge) return null;
+  const now = saving(data, s);
+  const saves = saving(data, s, s.rung + 1);
+  const earning = CONFIG.money.retireAge - s.age - next.years;
+  if ((saves - now) * earning <= next.cost + next.years * now) return null;
+  return { name: next.name, years: next.years, cost: next.cost, saves, gain: saves - now, affordable: s.cash >= next.cost };
+}
+
+export function promote(data, state) {
   assertPhase(state, 'hub');
-  const job = jobs(data, state).find((j) => j.id === id);
-  if (!job) throw new GameError(state.age >= CONFIG.money.retireAge ? 'You have retired. They gave you a clock.' : 'There is no such job.');
-  if (job.current) throw new GameError('That is already your job.');
-  if (!job.affordable) throw new GameError('You cannot afford the training yet.');
+  const next = promotion(data, state);
+  if (!next) throw new GameError('There is no further up to go.');
+  if (!next.affordable) throw new GameError('You cannot afford the training yet.');
   const s = clone(state);
-  if (job.status === 'now') {
-    s.career = id;
-    return s;
-  }
-  s.cash -= job.cost;
-  const until = s.age + job.years;
+  s.cash -= next.cost;
+  const until = s.age + next.years;
   const alive = stretch(data, s, {
-    kind: 'training', subject: { jobId: id }, done: () => s.age >= until, earning: false,
+    kind: 'training', subject: { job: next.name }, done: () => s.age >= until, earning: false,
     lifeLimit: () => CONFIG.story.lifeLines,
-    note: find(data.careers.careers, id, 'job').training.note,
+    note: `${next.years === 1 ? 'A year' : `${next.years} years`} of training, and no saving. New job: ${next.name}.`,
   });
-  if (alive) {
-    s.career = id;
-    s.trained.push(id);
-  }
+  if (alive) s.rung += 1;
   return s;
 }

@@ -10,7 +10,7 @@ const repo = path.resolve(__dirname, '..');
 const root = path.dirname(repo);
 const shots = process.argv[2] ?? path.join(require('node:os').tmpdir(), 'bucketlist-shots');
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
-const KEY = 'bucketlist.save.v5';
+const KEY = 'bucketlist.save.v6';
 const base = `/${encodeURIComponent(path.basename(repo))}/`;
 const readJson = (name) => JSON.parse(fs.readFileSync(path.join(repo, 'data', `${name}.json`), 'utf8'));
 const mountains = readJson('mountains');
@@ -54,9 +54,9 @@ function watch(page) {
 const phone = (size) => ({ viewport: size, hasTouch: true, isMobile: true });
 
 // Seconds a person might spend on each kind of screen, for estimating the length of a life.
-const PAUSE = { graveside: 12, job: 4, hub: 4, peak: 3, cutaway: 6, challenge: 12, summit: 3, obituary: 20 };
+const PAUSE = { graveside: 12, job: 4, choose: 10, hub: 4, peak: 3, cutaway: 6, challenge: 12, summit: 3, obituary: 20 };
 const engineReady = import(path.join(repo, 'src/engine/index.js'))
-  .then((m) => m.createEngine(Object.fromEntries(['areas', 'mountains', 'locations', 'births', 'careers', 'events', 'promises'].map((n) => [n, readJson(n)]))));
+  .then((m) => m.createEngine(Object.fromEntries(['areas', 'mountains', 'locations', 'professions', 'parents', 'events', 'promises'].map((n) => [n, readJson(n)]))));
 const byId = (id) => mountains.find((m) => m.id === id);
 const byGrade = (grade, n) => mountains.filter((m) => m.grade === grade).slice(0, n).map((m) => m.id);
 
@@ -111,7 +111,7 @@ async function open(browser, url, size, options = {}) {
   // Rewrites the saved life, to reach situations that would take decades.
   async function tamper(change) {
     // Back out of any page first, so the reload lands on the hub.
-    for (let i = 0; i < 3 && ['peak', 'peaks', 'passport', 'work', 'job'].includes(await screen()); i++) {
+    for (let i = 0; i < 3 && ['peak', 'peaks', 'passport', 'job'].includes(await screen()); i++) {
       const from = await screen();
       await page.goBack();
       await page.waitForFunction((was) => document.querySelector('#app').dataset.screen !== was, from);
@@ -120,7 +120,7 @@ async function open(browser, url, size, options = {}) {
       const game = JSON.parse(localStorage.getItem(k));
       new Function('s', 'ui', code)(game.state, game.ui);
       localStorage.setItem(k, JSON.stringify(game));
-    }, [KEY, `delete ui.graves; s.phase = 'hub'; s.trip = s.challenge = s.summit = s.cutaway = null; s.deathAge = 100; ${change}`]);
+    }, [KEY, `delete ui.graves; delete ui.vow; delete ui.pick; s.phase = 'hub'; s.trip = s.challenge = s.summit = s.cutaway = null; s.deathAge = 100; ${change}`]);
     await page.reload();
     await page.waitForSelector('#app[data-screen]');
   }
@@ -138,6 +138,21 @@ async function open(browser, url, size, options = {}) {
   async function onwardTake() {
     await page.waitForTimeout(370);
     await click('[data-act=take]');
+  }
+
+  // From the graveside, through the mountain, to the choice of whom to follow.
+  async function toChoice() {
+    for (const next of ['vow', 'choose']) {
+      await page.waitForTimeout(guard);
+      await tap('[data-act=begin]');
+      await page.waitForSelector(`#app[data-screen=${next}]`);
+    }
+  }
+  async function follow(i = 0) {
+    await tap(`.path >> nth=${i}`);
+    await page.waitForTimeout(guard);
+    await tap('[data-act=follow]');
+    await page.waitForSelector('#app[data-screen=hub]');
   }
 
   // Carries on through summits and cutaways to whatever needs the player.
@@ -201,10 +216,9 @@ async function open(browser, url, size, options = {}) {
       if (now === 'obituary') return;
       if (now === 'hub') {
         turn += 1;
-        // One better job, once it can be paid for.
-        const better = engine.suggestJobs(await state()).find((job) => job.affordable);
-        if (turn >= 3 && !counts.jobs && better) {
-          await tap(`.offer[data-arg=${better.id}]`);
+        // The next step up, as soon as it can be paid for.
+        if (turn >= 3 && engine.promotion(await state())?.affordable) {
+          await tap('[data-act=stepup]');
           await page.waitForTimeout(90);
           await tap('[data-act=take]');
           counts.jobs += 1;
@@ -238,18 +252,18 @@ async function open(browser, url, size, options = {}) {
     throw new Error('immortal');
   }
 
-  return { context, page, tag, counts, errors, screen, state, check, tap, click, shot, tamper, onward, visit, settle, move, live, onwardTake };
+  return { context, page, tag, counts, errors, screen, state, check, tap, click, shot, tamper, onward, visit, settle, move, live, onwardTake, toChoice, follow };
 }
 
 // One viewport has motion on, so the animations are exercised; the other has it off.
 async function play(browser, url, size, reducedMotion) {
   const t = await open(browser, url, size, { reducedMotion });
-  const { page, tag, counts, screen, state, check, tap, click, shot, tamper, onward, visit, settle, move, onwardTake } = t;
+  const { page, tag, counts, screen, state, check, tap, click, shot, tamper, onward, visit, settle, move, onwardTake, toChoice, follow } = t;
   const calm = reducedMotion === 'reduce';
 
   await page.goto(url);
   await page.waitForSelector('#app[data-screen=title]');
-  assert.strictEqual(await page.textContent('.version'), 'Version 5');
+  assert.strictEqual(await page.textContent('.version'), 'Version 6');
   await shot('title');
   await click('[data-act=go][data-arg=credits]');
   await shot('credits');
@@ -267,6 +281,7 @@ async function play(browser, url, size, reducedMotion) {
   const inView = (sel) => page.$eval(sel, (e) => { const r = e.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight + 1; });
   assert(await inView('[data-act=begin]'), `${tag} Begin is on screen`);
   await shot('graveside', {});
+  await page.waitForTimeout(370);
   await click('[data-act=begin]');
 
   // Then the mountain they never climbed, on a page of its own.
@@ -279,6 +294,33 @@ async function play(browser, url, size, reducedMotion) {
   await page.waitForTimeout(370);
   await click('[data-act=begin]');
 
+  // Whose footsteps: two ways, nothing chosen for you, and the mountain they are for.
+  await page.waitForSelector('#app[data-screen=choose]');
+  const offered = (await state()).choices;
+  assert.strictEqual(await page.locator('.path').count(), 2);
+  assert.deepStrictEqual(offered.map((c) => c.shape).sort(), ['slow', 'steady']);
+  for (const [i, c] of offered.entries()) {
+    const card = await page.locator('.path').nth(i).textContent();
+    for (const part of [`Follow ${c.parent}`, c.name, c.first, c.top, c.savesNow.toLocaleString('en-GB'), c.savesTop.toLocaleString('en-GB'), c.shape === 'slow' ? 'Slow: more later' : 'Steady: money now']) {
+      assert(card.includes(part), `${part} on the card`);
+    }
+  }
+  assert.match(await page.textContent('.forwhat'), new RegExp(`${byId(born.promise).name}.*£[\\d,]+`));
+  assert(await page.isDisabled('[data-act=follow]'));
+  await shot('choose');
+  await click('.path >> nth=0');
+  assert.match(await page.textContent('[data-act=follow]'), new RegExp(`Follow ${offered[0].parent} into ${offered[0].name}`, 'i'));
+  await click('.path >> nth=1');
+  await page.reload();
+  await page.waitForSelector('#app[data-screen=choose]');
+  assert.strictEqual(await page.getAttribute('.path >> nth=1', 'aria-pressed'), 'true');
+  assert(await inView('[data-act=follow]'), `${tag} the button is on screen`);
+  await shot('chosen', { full: true });
+  await page.waitForTimeout(370);
+  await click('[data-act=follow]');
+  await page.waitForSelector('#app[data-screen=hub]');
+  assert.deepStrictEqual([(await state()).profession, (await state()).rung], [offered[1].professionId, 0]);
+
   // The hub: one decision, all of it readable, with its costs and gains.
   await shot('hub');
   assert.strictEqual(await page.textContent('h1'), 'What next?');
@@ -288,17 +330,18 @@ async function play(browser, url, size, reducedMotion) {
   assert.strictEqual(await page.locator('.row.goal').count(), 3);
   for (const row of await page.locator('.row.goal').allTextContents()) assert.match(row, /£[\d,]+[\s\S]*(Ready now|(Save|Prepare) for \d+ years?|\.)/);
   assert(await page.locator('.row.goal em').count() >= 1, 'a step towards the promise is marked');
-  for (const offer of await page.locator('.earn .offer span').allTextContents()) assert.match(offer, /training.*Then £[\d,]+ more a year\./i);
+  assert.strictEqual(await page.locator('.earn .offer').count(), 1);
+  assert.match(await page.textContent('.earn .offer'), /Next step: .+training.*Then £[\d,]+ more a year\./i);
   if (size.height > 800) assert(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight), `${tag} the hub fits one screen`);
   await shot('hub-whole', { full: true });
   // The first suggestion that needs no test of timing.
-  const first = (await engineReady).suggestGoals(born).find((g) => byId(g.peakId).grade < 4 && g.quote.status === 'ok');
+  const first = (await engineReady).suggestGoals(await state()).find((g) => byId(g.peakId).grade < 4 && g.quote.status === 'ok');
   await click(`.row.goal[data-arg=${first.peakId}]`);
   assert.match(await page.textContent('[data-act=set-off]'), /^Go · £[\d,]+ · (now|Now|\d+ years?)$/);
   await shot('mountain');
   await tap('[data-act=set-off]');
   const firstTaps = counts.taps;
-  assert(firstTaps <= 5, `${firstTaps} taps to the first summit`);
+  assert(firstTaps <= 8, `${firstTaps} taps to the first summit`);
   if (await screen() === 'cutaway') await onward();
   assert.strictEqual(await screen(), 'summit');
   assert.strictEqual((await state()).ticked.length, 1);
@@ -414,32 +457,30 @@ async function play(browser, url, size, reducedMotion) {
   assert.strictEqual((await state()).age, worst.age + worst.challenge.moves);
   assert.strictEqual(await settle(), 'hub');
 
-  // Jobs: a page each, and no years pass until its button is pressed.
-  await tamper('s.cash = 100000; s.age = 20; s.deathAge = 99; s.career = "care-assistant"; s.trained = []');
+  // The next step up: its own page, no years until its button is pressed, and then a new name.
+  const engine = await engineReady;
+  await tamper('s.cash = 100000; s.age = 20; s.deathAge = 99; s.rung = 0');
   const was = await state();
-  await click('.earn .offer:has-text("training,") >> nth=0');
+  const next = engine.promotion(was);
+  await click('[data-act=stepup]');
   assert.strictEqual(await screen(), 'job');
   assert.deepStrictEqual(await state(), was);
-  assert.match(await page.textContent('[data-act=take]'), /^Train · (£[\d,]+|free) · \d+ years?$/);
+  assert.strictEqual(await page.textContent('h1'), next.name);
+  assert.match(await page.textContent('[data-act=take]'), /^(Train · (£[\d,]+|free) · \d+ years?|Take the step)$/);
   await shot('job');
-  await click('[data-act=back]');
-  await page.waitForSelector('#app[data-screen=hub]');
-  await click('[data-act=go][data-arg=work]');
-  await shot('work', { full: true });
-  await click('.jobs .offer:has-text("No training.") >> nth=0');
-  assert.strictEqual(await page.textContent('[data-act=take]'), 'Take the job');
   await onwardTake();
-  assert.strictEqual(await screen(), 'hub');
-  assert.notStrictEqual((await state()).career, was.career);
-  assert.strictEqual((await state()).age, 20);
-  assert.match(await page.textContent('.result'), /You are now a/);
-  await click('.earn .offer:has-text("training,") >> nth=0');
-  await onwardTake();
-  assert.strictEqual(await screen(), 'cutaway');
-  assert.match(await page.textContent('.cutaway h1'), /^Training: /);
-  await page.click('.cutaway h1');
-  await shot('training', { full: true });
-  assert.strictEqual(await settle(), 'hub');
+  if (await screen() === 'cutaway') {
+    assert.strictEqual(await page.textContent('.cutaway h1'), `Training: ${next.name}`);
+    await page.click('.cutaway h1');
+    await shot('training', { full: true });
+    assert.strictEqual(await settle(), 'hub');
+  }
+  assert.strictEqual((await state()).rung, 1);
+  assert.strictEqual(await page.textContent('.result'), `New job: ${next.name}.`);
+  await tamper('s.rung = 2');
+  assert.strictEqual(await page.locator('[data-act=stepup]').count(), 0);
+  assert.match(await page.textContent('.earn'), /top of your trade/);
+  await shot('top-of-trade');
 
   // The promise, kept: played for real, marked once at the top, and remembered.
   const vowed = (await state()).promise;
@@ -457,7 +498,6 @@ async function play(browser, url, size, reducedMotion) {
   await tamper('s.deathAge = s.age + 1');
   await tap('[data-act=go][data-arg=peaks]');
   await page.goBack();
-  const engine = await engineReady;
   const gone = engine.restYear(await state());
   await page.evaluate(([k, st]) => localStorage.setItem(k, JSON.stringify({ state: st, ui: {} })), [KEY, gone]);
   await page.reload();
@@ -495,23 +535,25 @@ async function play(browser, url, size, reducedMotion) {
   assert.deepStrictEqual(heir.origin.stones.map((g) => g.name), [dead.name]);
   assert.strictEqual(heir.promise, dead.promise);
   await shot('graveside-heir', { full: true });
-  await page.waitForTimeout(370);
-  await click('[data-act=begin]');
-  await page.waitForSelector('#app[data-screen=vow]');
-  await page.waitForTimeout(370);
-  await click('[data-act=begin]');
+  await toChoice();
+  const ways = (await state()).choices;
+  assert.strictEqual(ways.length, 2);
+  assert.deepStrictEqual([ways[0].parent, ways[1].parent], [dead.name.split(' ')[0], null]);
+  assert.match(await page.textContent('.path >> nth=1'), /Your own way/);
+  await shot('choose-heir');
+  await click('.path >> nth=1');
+  assert.match(await page.textContent('[data-act=follow]'), /^Go your own way into /);
+  await follow(1);
+  assert.strictEqual((await state()).profession, ways[1].professionId);
   await shot('hub-heir');
   await tamper('s.phase = "dead"; s.death = { age: s.age }');
   await click('[data-act=reborn]');
   await page.waitForSelector('#app[data-screen=graveside]');
   assert.deepStrictEqual([(await state()).generation, (await state()).ticked.length], [1, 0]);
-  await page.waitForTimeout(370);
+  await toChoice();
+  await follow(0);
 
   // Back reaches the title, which can resume or ask before abandoning.
-  await click('[data-act=begin]');
-  await page.waitForSelector('#app[data-screen=vow]');
-  await page.waitForTimeout(370);
-  await click('[data-act=begin]');
   await page.goBack();
   await page.waitForSelector('#app[data-screen=title]');
   await shot('title-continue');
@@ -520,25 +562,29 @@ async function play(browser, url, size, reducedMotion) {
   await click('dialog button[value=no]');
 
   // Corrupt saves never stop the game loading, and older ones are left alone.
-  for (const junk of ['{not json', 'null', '{"state":{"version":5,"phase":"cutaway"}}', '{"state":{"version":4,"phase":"hub"}}', '[1,2]']) {
-    await page.evaluate(([k, v]) => { localStorage.setItem(k, v); localStorage.setItem('bucketlist.best.v5', v); history.replaceState(null, ''); }, [KEY, junk]);
+  for (const junk of ['{not json', 'null', '{"state":{"version":6,"phase":"choose"}}', '{"state":{"version":5,"phase":"hub"}}', '[1,2]']) {
+    await page.evaluate(([k, v]) => { localStorage.setItem(k, v); localStorage.setItem('bucketlist.best.v6', v); history.replaceState(null, ''); }, [KEY, junk]);
     await page.reload();
     await page.waitForSelector('#app[data-screen=title]');
     await check();
     await click('[data-act=new-life]');
     await page.waitForSelector('#app[data-screen=graveside]');
   }
-  await page.evaluate(() => { localStorage.clear(); localStorage.setItem('bucketlist.save.v4', '{"state":{"version":4}}'); history.replaceState(null, ''); });
+  await page.evaluate(() => { localStorage.clear(); localStorage.setItem('bucketlist.save.v5', '{"state":{"version":5}}'); history.replaceState(null, ''); });
   await page.reload();
   await page.waitForSelector('#app[data-screen=title]');
   assert.strictEqual(await page.locator('[data-act=continue], #toast.on').count(), 0, 'an old save is ignored quietly');
   await click('[data-act=new-life]');
-  assert.strictEqual(await page.evaluate(() => localStorage.getItem('bucketlist.save.v4')), '{"state":{"version":4}}');
+  assert.strictEqual(await page.evaluate(() => localStorage.getItem('bucketlist.save.v5')), '{"state":{"version":5}}');
 
   // Saved text is shown as text.
-  await tamper(`ui.graves = true; s.name = '<img src=x onerror=alert(1)>'`);
-  assert.strictEqual(await page.locator('h1 img').count(), 0);
-  assert.match(await page.textContent('h1'), /<img/);
+  await toChoice();
+  await follow(0);
+  await tamper(`s.name = '<img src=x onerror=alert(1)>'`);
+  await page.goBack();
+  await page.waitForSelector('#app[data-screen=title]');
+  assert.strictEqual(await page.locator('img[src=x]').count(), 0);
+  assert.match(await page.textContent('[data-act=continue]'), /<img/);
 
   await t.context.close();
   console.log(`${tag}: passed (${firstTaps} taps to the first summit)`);
@@ -556,11 +602,9 @@ async function wholeLife(browser, url) {
     await page.goto(url);
     await page.waitForSelector('#app[data-screen=title]');
     await t.tap('[data-act=new-life]');
-    await page.waitForTimeout(90);
-    await t.tap('[data-act=begin]');
-    await page.waitForTimeout(370);
-    await t.tap('[data-act=begin]');
-    counts.human = PAUSE.graveside;
+    await t.toChoice();
+    await t.follow(seed % 2);
+    counts.human = PAUSE.graveside + PAUSE.choose;
     await t.live();
     const s = await t.state();
     await t.context.close();
@@ -608,6 +652,9 @@ async function offline(browser) {
   await page.waitForSelector('#app[data-screen=vow]');
   await page.waitForTimeout(370);
   await page.click('[data-act=begin]');
+  await page.click('.path >> nth=0');
+  await page.waitForTimeout(370);
+  await page.click('[data-act=follow]');
   await page.waitForSelector('#app[data-screen=hub]');
   await page.reload();
   await page.waitForSelector('#app[data-screen=hub]');
@@ -654,7 +701,7 @@ async function updates(browser) {
   assert.deepStrictEqual(await load(), ['Second edition', 11], 'new version on the very next load');
 
   release('Third edition', 10);
-  site.broken.add('data/careers.json');
+  site.broken.add('data/professions.json');
   assert.deepStrictEqual(await load(), ['Second edition', 11], 'a half-arrived release is not used');
   site.broken.clear();
   assert.deepStrictEqual(await load(), ['Third edition', 10]);

@@ -88,25 +88,31 @@ for (const [index, peak] of peaks.entries()) {
   }
 }
 
-// Births and promises: what the graveside is made from.
+// Trades, parents and promises: what the graveside is made from.
 try {
-  const places = new Set(read('data', 'locations.json').map(l => l.id));
+  const trades = read('data', 'professions.json');
+  const parents = read('data', 'parents.json');
   const ids = new Set();
-  const covered = new Set();
-  for (const b of read('data', 'births.json')) {
+  for (const p of trades) {
     const bad = [];
-    if (!text(b.id) || ids.has(b.id)) bad.push('id');
-    ids.add(b.id);
-    if (!text(b.parents) || !b.parents.endsWith('.') || b.parents.split('{place}').length > 2) bad.push('parents');
-    if (!int(1, 5)(b.tier)) bad.push('tier');
-    if (!(Array.isArray(b.cash) && b.cash.length === 2 && int(0, 1e7)(b.cash[0]) && int(b.cash[0], 1e7)(b.cash[1]))) bad.push('cash');
-    if (b.places !== 'any' && !(Array.isArray(b.places) && b.places.length && b.places.every(p => places.has(p)))) bad.push('places');
-    if (!(b.weight > 0)) bad.push('weight');
-    if (!text(b.item)) bad.push('item');
-    for (const p of b.places === 'any' ? places : b.places ?? []) covered.add(p);
-    if (bad.length) errors.push(`births.json ${b.id}: invalid ${bad.join(', ')}`);
+    if (!text(p.id) || ids.has(p.id)) bad.push('id');
+    ids.add(p.id);
+    if (!text(p.name)) bad.push('name');
+    if (p.shape !== 'steady' && p.shape !== 'slow') bad.push('shape');
+    if (!(Array.isArray(p.left) && p.left.length === 2 && int(0, 1e7)(p.left[0]) && int(p.left[0], 1e7)(p.left[1]))) bad.push('left');
+    const rung = (r, i) => text(r.name) && int(1, 1e7)(r.pay) && int(i ? 1 : 0, i ? 10 : 0)(r.years) && int(0, i ? 1e6 : 0)(r.cost);
+    if (!(p.rungs?.length === 3 && p.rungs.every(rung))) bad.push('rungs');
+    else if (!(p.rungs[0].pay < p.rungs[1].pay && p.rungs[1].pay < p.rungs[2].pay)) bad.push('pay order');
+    if (bad.length) errors.push(`professions.json ${p.id}: invalid ${bad.join(', ')}`);
+    const who = parents[p.id];
+    if (!(who?.lines?.length && who.lines.every(l => text(l) && l.endsWith('.')))) errors.push(`parents.json ${p.id}: lines must be sentences ending in a full stop`);
+    if (!(who?.items?.length && who.items.every(i => text(i) && !i.endsWith('.')))) errors.push(`parents.json ${p.id}: items must complete "They left you ..."`);
   }
-  for (const p of places) if (!covered.has(p)) errors.push(`births.json: nobody is born in ${p}`);
+  for (const id of Object.keys(parents)) if (!ids.has(id)) errors.push(`parents.json: unknown trade ${id}`);
+  for (const shape of ['steady', 'slow']) {
+    const n = trades.filter(p => p.shape === shape).length;
+    if (n !== 7) errors.push(`professions.json: ${n} ${shape} trades, expected 7`);
+  }
 
   const promises = read('data', 'promises.json');
   const grades = new Map(peaks.map(p => [p.id, p.grade]));
@@ -121,7 +127,7 @@ try {
     }
   }
 } catch (err) {
-  errors.push(`births/promises: ${err.message}`);
+  errors.push(`professions/parents/promises: ${err.message}`);
 }
 
 console.log(`${peaks.length} peaks, ${checked} checked against terrain.`);
